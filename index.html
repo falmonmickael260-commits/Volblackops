@@ -9,7 +9,36 @@
 <div class="panel section"><h2>Mettre à jour mon stock</h2><p class="muted">Indique le nombre total d'attaques que tu possèdes actuellement. Ce chiffre remplace ton ancien stock.</p><form id="stockForm"><label class="label" for="stockInput">Nombre d'attaques détenues</label><div class="row"><input id="stockInput" type="number" min="0" max="100000" step="1" required placeholder="Ex. 12"><button class="btn" style="width:auto;margin:0;white-space:nowrap">ENREGISTRER</button></div><div id="stockMessage" class="error"></div></form></div>
 <div class="panel section"><h2>Réserves des joueurs</h2><p class="muted" id="listHint">Les chiffres affichés sont des compteurs de consultation personnalisés.</p><div id="players" class="players"></div></div>
 <div class="panel section"><h2>Mon historique</h2><div id="history" class="history"><span class="muted">Chargement…</span></div></div>
-<div id="adminPanel" class="panel section hidden"><h2>Espace administration</h2><div class="tabs"><button class="btn secondary" id="adminRefresh">Actualiser les vrais stocks</button><button class="btn secondary" id="deviceRefresh">Appareils & connexions</button><button class="btn secondary hidden" id="codesBtn">Codes personnels (LEWIS)</button><button class="btn secondary hidden" id="ombreBtn">PROTOCOLE OMBRE</button></div><div id="adminOutput" class="history"></div></div>
+<div id="adminPanel" class="panel section hidden">
+<h2>Centre de commandement · Administration</h2>
+<p class="muted">Accès réservé à FARAH, SNIPER, LEWIS et CHUIPALA. Les actions effectuées ici sont enregistrées dans l'historique.</p>
+<div class="tabs">
+<button class="btn secondary" id="adminRefresh" style="width:auto;margin:0">Vue d'ensemble</button>
+<button class="btn secondary" id="deviceRefresh" style="width:auto;margin:0">Appareils & connexions</button>
+<button class="btn secondary hidden" id="codesBtn" style="width:auto;margin:0">Codes personnels · LEWIS</button>
+<button class="btn secondary hidden" id="ombreBtn" style="width:auto;margin:0">PROTOCOLE OMBRE</button>
+</div>
+<div class="grid" style="margin:14px 0">
+<div class="panel stat"><span>Comptes joueurs</span><strong id="admPlayers">—</strong></div>
+<div class="panel stat"><span>Attaques réelles en stock</span><strong id="admTotal">—</strong></div>
+<div class="panel stat"><span>Administrateurs</span><strong>4</strong></div>
+</div>
+<div class="panel" style="margin-top:14px">
+<h2>Gestion individuelle des stocks</h2>
+<label class="label" for="admTarget">Choisir un joueur</label>
+<select id="admTarget" style="width:100%;background:#090909;color:#fff;border:1px solid #51432b;border-radius:10px;padding:13px"></select>
+<div class="grid" style="margin-top:10px">
+<div><label class="label" for="admCurrent">Stock réel actuel</label><input id="admCurrent" readonly></div>
+<div><label class="label" for="admNewStock">Nouveau stock réel</label><input id="admNewStock" type="number" min="0" max="100000" step="1"></div>
+</div>
+<label class="label" for="admNote">Motif de la modification</label><input id="admNote" maxlength="250" placeholder="Ex. correction après dépense / récompense">
+<button class="btn" id="admSave" style="max-width:260px">ENREGISTRER LA MODIFICATION</button>
+<div id="admMessage" class="error"></div>
+<button class="btn secondary" id="admHistory" style="max-width:260px">Voir l'historique du joueur</button>
+</div>
+<div class="panel" style="margin-top:14px"><h2>Liste complète des stocks réels</h2><div id="adminOutput" class="history"></div></div>
+<div class="panel" style="margin-top:14px"><h2>Journal du joueur sélectionné</h2><div id="admPlayerHistory" class="history"><span class="muted">Sélectionne un joueur puis consulte son historique.</span></div></div>
+</div>
 </section><footer class="warning" style="text-align:center;margin-top:24px">BLACKOPS · Accès privé · Les appareils affichés sont estimés depuis le navigateur et ne constituent pas une identification matérielle certaine.</footer></main>
 <script>
 const SUPA="https://oqfsscyzgvcmlvywirqs.supabase.co";
@@ -26,7 +55,20 @@ async function load(){showApp();const [mine,players,hist]=await Promise.all([sto
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginError").textContent="";try{const r=await fetch(API+"/login",{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY,"x-device-id":deviceId()},body:JSON.stringify({code:$("code").value})});const j=await r.json();if(!r.ok)throw Error(j.error||"Code incorrect");token=j.token;me=j.account;sessionStorage.setItem("bo_token",token);sessionStorage.setItem("bo_account",JSON.stringify(me));await load();}catch(err){$("loginError").textContent=err.message;}});
 $("stockForm").addEventListener("submit",async e=>{e.preventDefault();$("stockMessage").textContent="";try{await stockCall("stock",{method:"POST",body:JSON.stringify({stock:Number($("stockInput").value)})});$("stockMessage").textContent="Stock enregistré.";await load();}catch(err){$("stockMessage").textContent=err.message;}});
 $("logout").onclick=async()=>{try{await call("logout",{method:"POST"})}catch{}token="";me=null;sessionStorage.clear();$("app").classList.add("hidden");$("login").classList.remove("hidden");$("code").value="";};
-$("adminRefresh").onclick=async()=>{try{const r=await call("admin/overview");$("adminOutput").innerHTML=r.players.map(p=>'<div class="event"><b>'+esc(p.pseudo)+'</b> · '+esc(p.current_stock??0)+' attaques <span class="muted">· '+esc(p.role)+'</span></div>').join("");}catch(e){$("adminOutput").textContent=e.message;}};
+let adminPlayers=[];
+async function adminPanelLoad(){
+ const r=await call("admin/overview");adminPlayers=r.players||[];
+ $("admPlayers").textContent=adminPlayers.length;
+ $("admTotal").textContent=adminPlayers.reduce((s,p)=>s+Number(p.current_stock||0),0);
+ $("adminOutput").innerHTML=adminPlayers.map(p=>'<div class="event"><b>'+esc(p.pseudo)+'</b> · <strong style="color:var(--gold)">'+esc(p.current_stock??0)+'</strong> attaques <span class="muted">· '+esc(p.role)+'</span></div>').join("");
+ $("admTarget").innerHTML=adminPlayers.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.pseudo)+(p.role==="admin"?" · ADMIN":"")+'</option>').join("");
+ updateAdminTarget();
+}
+function updateAdminTarget(){const p=adminPlayers.find(x=>x.id===$("admTarget").value);if(!p)return;$("admCurrent").value=Number(p.current_stock||0);$("admNewStock").value=Number(p.current_stock||0);$("admMessage").textContent="";}
+$("adminRefresh").onclick=async()=>{try{await adminPanelLoad();}catch(e){$("adminOutput").textContent=e.message;}};
+$("admTarget").addEventListener("change",updateAdminTarget);
+$("admSave").onclick=async()=>{const id=$("admTarget").value;const stock=Number($("admNewStock").value);if(!Number.isInteger(stock)||stock<0||stock>100000){$("admMessage").textContent="Stock invalide.";return;}if(!confirm("Confirmer le remplacement du stock réel de ce joueur ?"))return;try{await call("stock",{method:"POST",body:JSON.stringify({account_id:id,stock,note:$("admNote").value})});$("admMessage").textContent="Stock modifié et historique enregistré.";await adminPanelLoad();await load();}catch(e){$("admMessage").textContent=e.message;}};
+$("admHistory").onclick=async()=>{try{const id=$("admTarget").value;const r=await call("history?account_id="+encodeURIComponent(id));$("admPlayerHistory").innerHTML=r.events.length?r.events.map(e=>'<div class="event"><b>'+esc(e.previous_stock)+' → '+esc(e.new_stock)+' attaques</b> <span class="muted">('+(e.delta>=0?"+":"")+esc(e.delta)+')</span><br><span class="muted">'+new Date(e.created_at).toLocaleString("fr-FR")+' · '+esc(e.event_type)+'</span>'+(e.note?'<br>'+esc(e.note):'')+'</div>').join(""):'<span class="muted">Aucun historique pour ce joueur.</span>';}catch(e){$("admPlayerHistory").textContent=e.message;}};
 $("deviceRefresh").onclick=async()=>{try{const r=await call("admin/devices");$("adminOutput").innerHTML=r.devices.map(d=>'<div class="event"><b>'+esc(d.pseudo)+'</b> · '+esc(d.device_type)+' / '+esc(d.operating_system)+' / '+esc(d.browser)+'<br><span class="muted">Première : '+new Date(d.first_seen_at).toLocaleString("fr-FR")+' · Dernière : '+new Date(d.last_seen_at).toLocaleString("fr-FR")+' · '+esc(d.login_count)+' connexion(s)</span></div>').join("")||"Aucun appareil enregistré.";}catch(e){$("adminOutput").textContent=e.message;}};
 $("codesBtn").onclick=async()=>{try{const r=await call("admin/codes");$("adminOutput").innerHTML='<p class="warning">Ces codes sont confidentiels. Ne transmets à chacun que son propre code.</p>'+r.codes.map(c=>'<div class="event"><b>'+esc(c.pseudo)+'</b> · <strong style="color:var(--gold);letter-spacing:.2em">'+esc(c.code)+'</strong></div>').join("");}catch(e){$("adminOutput").textContent=e.message;}};
 $("ombreBtn").onclick=async()=>{try{const r=await call("ombre");$("adminOutput").innerHTML='<div class="event"><b>'+esc(r.watermark)+'</b><br><span class="muted">Consultation tracée · '+esc(r.signature)+'</span></div>'+r.players.map(p=>'<div class="event">'+esc(p.pseudo)+' · <b>'+esc(p.stock)+'</b></div>').join("");}catch(e){$("adminOutput").textContent=e.message;}};
