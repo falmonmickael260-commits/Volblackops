@@ -28,7 +28,14 @@ const { chromium } = require("playwright-core"),
           current_stock: 25000,
         },
       ];
+      const actions = [];
       await page.route("**/*", (route) => {
+        if (route.request().method() === "POST")
+          actions.push([
+            route.request().url().split("/").pop(),
+            route.request().postDataJSON(),
+          ]);
+
         if (route.request().url() === "https://test.local/")
           return route.fulfill({
             path: require("node:path").resolve("index.html"),
@@ -37,6 +44,7 @@ const { chromium } = require("playwright-core"),
         return route.fulfill({
           json: {
             token: "fixture",
+            items: [{ kind: "Connexion", at: new Date(), actor: "b" }],
             account: user,
             players,
             stock: 42,
@@ -53,7 +61,10 @@ const { chromium } = require("playwright-core"),
             ],
             alerts: [
               {
-                kind: "Nouvel appareil",
+                kind: "Appareil en attente",
+                decision: "pending",
+                id: 12,
+                detail: "iPhone · Safari",
                 actor: "b",
                 unread: true,
                 at: new Date(),
@@ -106,6 +117,27 @@ const { chromium } = require("playwright-core"),
         await page.click('[data-page="' + id + '"]');
         await page.waitForSelector("#" + id);
         await check(id);
+        if (id === "members") {
+          assert.equal(await page.locator("#directory .remove").count(), 1);
+          await page.click('#directory [data-id="b"] small');
+          await page.waitForSelector("#timeline .event");
+          await check("profile");
+          page.once("dialog", (d) => d.accept());
+          await page.click('#profile [data-op="approve"]');
+          await check("approve");
+          assert(actions.some(([k, v]) => k === "approve" && v.request === 12));
+          await page.click('#profile [data-op="back"]');
+          page.once("dialog", (d) => d.accept());
+          await page.click("#directory .remove");
+          await check("disable");
+          assert(actions.some(([k, v]) => k === "disable" && v.id === "b"));
+          page.once("dialog", (d) => d.accept("EXEMPLE"));
+          await page.click("#add");
+          await check("create");
+          assert(
+            actions.some(([k, v]) => k === "create" && v.pseudo === "EXEMPLE"),
+          );
+        }
         await verifyMark();
       }
       assert((await page.innerText("#adminOutput")).includes("TEST"));

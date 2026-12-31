@@ -513,6 +513,41 @@
       body.marked #secret::after {
         position: absolute;
       }
+
+      .memberLine {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 6px 0;
+      }
+      .memberLine button:first-child {
+        flex: 1;
+        text-align: left;
+      }
+      .memberLine small {
+        display: block;
+        color: var(--muted);
+      }
+      .memberLine .remove {
+        color: #ffa798;
+        border-color: #723b36;
+        font-size: 23px;
+        padding: 4px 14px;
+      }
+      #add {
+        background: var(--gold);
+        color: #16110a;
+        font-weight: bold;
+      }
+      #loginError {
+        height: auto;
+        line-height: 1.55;
+        color: #ffd691;
+      }
+      #timeline {
+        max-height: 52vh;
+        overflow: auto;
+      }
     </style>
   </head>
   <body>
@@ -560,15 +595,17 @@
             required
           /><button class="btn">ACCÉDER AU DOSSIER</button>
         </form>
-        <div id="loginError" class="error"></div>
+        <div id="loginError" role="status" class="error"></div>
         <p class="warning">
-          Les codes sont personnels. Ne les partage pas. Un filigrane avec ton
-          pseudo, une référence de compte et l’heure apparaît sur toutes les
-          pages connectées. Pour sécuriser les accès, nous enregistrons un
-          identifiant aléatoire du navigateur sous forme hachée, le type
-          d’appareil, le système, le navigateur, les horaires et une empreinte
-          de l’adresse IP. Aucun IMEI, numéro de téléphone ou emplacement
-          précis.
+          Tout nouvel appareil membre nécessite une validation administrative.
+          Les connexions, sessions simultanées et alternances entre navigateurs
+          sont journalisées. Les codes sont personnels. Ne les partage pas. Un
+          filigrane avec ton pseudo, une référence de compte et l’heure apparaît
+          sur toutes les pages connectées. Pour sécuriser les accès, nous
+          enregistrons un identifiant aléatoire du navigateur sous forme hachée,
+          le type d’appareil, le système, le navigateur, les horaires et une
+          empreinte de l’adresse IP. Aucun IMEI, numéro de téléphone ou
+          emplacement précis.
         </p>
       </section>
       <section id="app" class="hidden">
@@ -669,7 +706,8 @@
           <button id="add">＋ Ajouter un membre</button>
           <label class="label" for="search">Rechercher un pseudo</label
           ><input id="search" type="search" />
-          <select id="pick" aria-label="Membre"></select>
+          <div id="directory"></div>
+          <select hidden id="pick" aria-label="Membre"></select>
           <div id="profile"></div>
         </article>
         <article id="alerts" class="panel section" hidden>
@@ -975,17 +1013,104 @@
           )
           .join("");
       }
+
+      function vigilance(id) {
+        const list = data.alerts.filter((x) => x.actor === id);
+        const recent = list.filter(
+          (x) => Date.now() - Date.parse(x.at) < 86400000,
+        );
+        const high = recent.find((x) =>
+          ["Alternance rapide", "Sessions simultanées"].includes(x.kind),
+        );
+        if (high) return "Prioritaire · " + high.kind + " sur 24 h";
+        if (list.some((x) => x.decision === "pending"))
+          return "À vérifier · demande en attente";
+        if (
+          recent.some(
+            (x) => x.kind === "Nouvel appareil" || x.decision === "denied",
+          )
+        )
+          return "À vérifier · appareil nouveau ou refusé sur 24 h";
+        return "Aucune alerte récente";
+      }
+      function decision(x) {
+        if (!x.decision) return "";
+        const status = {
+          expired: "Expirée",
+          pending: "En attente",
+          approved: "Autorisée",
+          used: "Autorisée et utilisée",
+          denied: "Refusée",
+        };
+        return (
+          "<div>Demande n° " +
+          esc(x.id) +
+          " · " +
+          esc(status[x.decision]) +
+          (x.reviewer ? " · " + nameOf(x.reviewer) : "") +
+          "</div>" +
+          (x.decision === "pending"
+            ? action("approve", "Autoriser", x.id) +
+              action("deny", "Refuser", x.id)
+            : "")
+        );
+      }
       function pick(id) {
-        $("pick").innerHTML = options(
-          data.players.filter((x) =>
+        const list = data.players
+          .filter((x) =>
             x.pseudo
               .toLowerCase()
               .includes($("search").value.trim().toLowerCase()),
-          ),
-        );
-        if ([...$("pick").options].some((o) => o.value === id))
-          $("pick").value = id;
+          )
+          .sort((a, b) => a.pseudo.localeCompare(b.pseudo, "fr"));
+        $("pick").innerHTML = options(list);
+        $("pick").value = id || "";
+        $("directory").hidden = !!$("pick").value;
+        $("directory").innerHTML =
+          list
+            .map(
+              (x) =>
+                '<div class="memberLine">' +
+                action(
+                  "profile",
+                  esc(x.pseudo) +
+                    "<small>" +
+                    (x.is_active ? esc(vigilance(x.id)) : "Désactivé") +
+                    "</small>",
+                  x.id,
+                ) +
+                (x.role !== "player"
+                  ? "Admin"
+                  : x.is_active
+                    ? '<button class="remove" data-op="disable" data-id="' +
+                      esc(x.id) +
+                      '" aria-label="Désactiver ' +
+                      esc(x.pseudo) +
+                      '">×</button>'
+                    : action("enable", "Réactiver", x.id)) +
+                "</div>",
+            )
+            .join("") || "Aucun résultat";
+        if (!$("pick").value) {
+          $("profile").replaceChildren();
+          return;
+        }
         profile();
+      }
+      function historyLine(x) {
+        return row(
+          "<b>" +
+            esc(logs[x.kind] || x.kind) +
+            "</b> · " +
+            stamp(x.at) +
+            "<br>" +
+            nameOf(x.actor) +
+            (x.target ? " → " + nameOf(x.target) : "") +
+            " " +
+            esc(x.detail) +
+            (x.device ? " · Appareil n° " + esc(x.device) : "") +
+            (x.sid ? " · Session " + esc(x.sid.slice(0, 8)) : ""),
+        );
       }
       function profile() {
         const id = $("pick").value,
@@ -996,14 +1121,22 @@
         }
         const mine = (x) => x.account_id === id,
           devices = data.devices.filter(mine);
+        const scroll = $("timeline")?.scrollTop || 0;
         $("profile").innerHTML =
+          action("back", "← Tous les membres") +
           "<h3>" +
           esc(p.pseudo) +
           " #" +
           esc(p.id.slice(0, 8).toUpperCase()) +
           " · " +
           p.current_stock +
-          " vols</h3>Dernière connexion · " +
+          " vols</h3>" +
+          row(esc(vigilance(id))) +
+          data.alerts
+            .filter((x) => x.actor === id && x.decision === "pending")
+            .map((x) => row(esc(x.detail) + " · " + stamp(x.at) + decision(x)))
+            .join("") +
+          "Dernière connexion · " +
           stamp(devices[0]?.last_seen_at) +
           '<div class="actions">' +
           (p.role === "player"
@@ -1014,7 +1147,7 @@
                 : action("enable", "Réactiver"))
             : "Compte administrateur protégé") +
           (p.is_active ? action("stock", "Corriger le stock") : "") +
-          "</div><h3>Sessions en cours</h3>" +
+          '</div><h3>Chronologie</h3><div id="timeline">Chargement…</div><h3>Sessions en cours</h3>' +
           (data.sessions
             .filter(mine)
             .map((x) => {
@@ -1035,10 +1168,20 @@
             })
             .join("") || "Aucune") +
           "<h3>Appareils</h3>" +
+          devices.filter(
+            (d) => Date.now() - Date.parse(d.last_seen_at) < 30 * 86400000,
+          ).length +
+          " utilisés sur 30 jours" +
           (devices
             .map((x) =>
               row(
-                esc(x.device_type + " · " + x.browser) +
+                "N° " +
+                  esc(x.id) +
+                  " · " +
+                  esc(x.device_type + " · " + x.browser) +
+                  " · Première connexion " +
+                  stamp(x.first_seen_at) +
+                  " · Dernière " +
                   " · " +
                   stamp(x.last_seen_at) +
                   " · " +
@@ -1050,6 +1193,15 @@
           "<h3>Historique</h3>" +
           (data.events.filter(mine).map(eventRow).join("") ||
             "Aucun mouvement");
+        const box = $("timeline");
+        post("timeline", { id })
+          .then((r) => {
+            box.innerHTML =
+              (r.items || []).map(historyLine).join("") ||
+              "Aucune activité enregistrée";
+            box.scrollTop = scroll;
+          })
+          .catch((e) => (box.textContent = e.message));
       }
       function filtered() {
         return data.events.filter(
@@ -1101,6 +1253,7 @@
                   nameOf(x.actor) +
                   " " +
                   esc(x.detail) +
+                  decision(x) +
                   (x.sid ? " · Session " + esc(x.sid.slice(0, 8)) : "") +
                   (x.unread
                     ? action("read", "Marquer comme lu", x.id)
@@ -1156,14 +1309,20 @@
         tile.height = 240;
         const ctx = tile.getContext("2d");
         const time = new Date().toLocaleString("fr-FR", {
-          timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short",
+          timeZone: "Europe/Paris",
+          dateStyle: "short",
+          timeStyle: "short",
         });
         ctx.textAlign = "center";
         ctx.fillStyle = "#ffe2a6";
         // Décaler une rangée sur deux et raccorder les bords du motif.
-        for (const [x,y] of [[132,54],[0,174],[264,174]]) {
+        for (const [x, y] of [
+          [132, 54],
+          [0, 174],
+          [264, 174],
+        ]) {
           ctx.save();
-          ctx.translate(x,y);
+          ctx.translate(x, y);
           ctx.rotate(-Math.PI / 11);
           ctx.font = "bold 20px system-ui";
           ctx.fillText(me.pseudo, 0, -8, 226);
@@ -1214,7 +1373,10 @@
       $("loginForm").onsubmit = (e) => {
         e.preventDefault();
         run(async () => {
-          const r = await post("login", { code: $("code").value });
+          const code = $("code").value;
+          $("code").value = "";
+          $("loginError").textContent = "";
+          const r = await post("login", { code });
           token = r.token;
           me = r.account;
           $("code").value = "";
@@ -1253,16 +1415,52 @@
       $("all").dataset.op = "read";
       $("secret").onclose = () => ($("pin").textContent = "");
       $("app").addEventListener("click", (e) => {
-        const { op, id } = e.target.dataset;
+        const { op, id } = e.target.closest("button")?.dataset || {};
         if (!op) return;
         run(async () => {
+          if (op === "back") {
+            pick();
+            return;
+          }
+          if (op === "approve" || op === "deny") {
+            const x = data.alerts.find((x) => String(x.id) === id);
+            const member = data.players.find((y) => y.id === x.actor);
+            if (
+              !confirm(
+                (op === "approve" ? "Autoriser" : "Refuser") +
+                  " la demande n° " +
+                  id +
+                  " de " +
+                  member.pseudo +
+                  " · " +
+                  x.detail +
+                  " ?" +
+                  (op === "approve"
+                    ? " Vérifie le numéro avec le membre avant de valider."
+                    : ""),
+              )
+            )
+              return;
+            await post(op, { request: Number(id) });
+            toast(
+              op === "approve"
+                ? "Autorisé · le membre peut se reconnecter"
+                : "Demande refusée",
+            );
+            await refresh();
+            return;
+          }
           if (op === "profile") {
             $("search").value = "";
-            await go("members");
+            if (page !== "members") await go("members");
             pick(id);
             return;
           }
-          const p = data.players.find((x) => x.id === $("pick").value);
+          const p = data.players.find(
+            (x) =>
+              x.id ===
+              (id && ["disable", "enable"].includes(op) ? id : $("pick").value),
+          );
           let b = { id: p?.id };
           if (op === "read")
             b = {
@@ -1308,7 +1506,9 @@
                 " ?" +
                 (op === "reset"
                   ? " Le code actuel et les sessions seront invalidés."
-                  : ""),
+                  : op === "disable"
+                    ? " Ses sessions seront fermées. Stocks et historique conservés."
+                    : ""),
             )
           )
             return;
@@ -1318,7 +1518,7 @@
             $("secret").showModal();
           } else toast("Modification enregistrée");
           await refresh();
-          if (r.id && page === "members") {
+          if (r.id && page === "members" && op === "create") {
             $("search").value = "";
             pick(r.id);
           }

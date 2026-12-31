@@ -108,6 +108,11 @@ Deno.serve(async (req: Request) => {
     );
     const tok = await hash(token);
     if (post && path === "login") {
+      if (!req.headers.get("x-device-id")?.trim())
+        return json(
+          { error: "Active le stockage du navigateur puis réessaie." },
+          400,
+        );
       const { code } = await req.json();
       const raw = random(32);
       const info = uaInfo(req.headers.get("user-agent") || "");
@@ -146,6 +151,9 @@ Deno.serve(async (req: Request) => {
         "pulse",
         "dashboard",
         "read",
+        "approve",
+        "timeline",
+        "deny",
         "revoke",
         "export",
         "create",
