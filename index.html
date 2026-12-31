@@ -497,6 +497,22 @@
         z-index: 10;
         animation: appear 0.6s infinite alternate;
       }
+
+      body.marked::after,
+      body.marked #secret::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        user-select: none;
+        z-index: 2147483647;
+        background: var(--trace) center / 216px 116px repeat;
+        opacity: 0.125;
+        print-color-adjust: exact;
+      }
+      body.marked #secret::after {
+        position: absolute;
+      }
     </style>
   </head>
   <body>
@@ -546,11 +562,13 @@
         </form>
         <div id="loginError" class="error"></div>
         <p class="warning">
-          Les codes sont personnels. Ne les partage pas. Pour sécuriser les
-          accès, nous enregistrons un identifiant aléatoire du navigateur sous
-          forme hachée, le type d’appareil, le système, le navigateur, les
-          horaires et une empreinte de l’adresse IP. Aucun IMEI, numéro de
-          téléphone ou emplacement précis.
+          Les codes sont personnels. Ne les partage pas. Un filigrane avec ton
+          pseudo, une référence de compte et l’heure apparaît sur toutes les
+          pages connectées. Pour sécuriser les accès, nous enregistrons un
+          identifiant aléatoire du navigateur sous forme hachée, le type
+          d’appareil, le système, le navigateur, les horaires et une empreinte
+          de l’adresse IP. Aucun IMEI, numéro de téléphone ou emplacement
+          précis.
         </p>
       </section>
       <section id="app" class="hidden">
@@ -981,6 +999,8 @@
         $("profile").innerHTML =
           "<h3>" +
           esc(p.pseudo) +
+          " #" +
+          esc(p.id.slice(0, 8).toUpperCase()) +
           " · " +
           p.current_stock +
           " vols</h3>Dernière connexion · " +
@@ -1005,6 +1025,8 @@
                 ) +
                   " · " +
                   stamp(x.created_at) +
+                  " · Session " +
+                  esc(x.sid.slice(0, 8)) +
                   (x.online ? " · en ligne" : "") +
                   (x.self
                     ? " · cette session"
@@ -1079,6 +1101,7 @@
                   nameOf(x.actor) +
                   " " +
                   esc(x.detail) +
+                  (x.sid ? " · Session " + esc(x.sid.slice(0, 8)) : "") +
                   (x.unread
                     ? action("read", "Marquer comme lu", x.id)
                     : " · Lu") +
@@ -1126,7 +1149,42 @@
           $("adminOutput").textContent = e.message;
         }
       };
+
+      function watermark() {
+        const tile = document.createElement("canvas");
+        tile.width = 432;
+        tile.height = 232;
+        const ctx = tile.getContext("2d");
+        ctx.translate(216, 116);
+        ctx.rotate(-Math.PI / 8);
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ffe2a6";
+        ctx.font = "bold 27px system-ui";
+        ctx.fillText(me.pseudo, 0, -6, 370);
+        ctx.font = "bold 20px monospace";
+        ctx.fillText("BLACKOPS #" + me.id.slice(0, 8).toUpperCase(), 0, 21);
+        ctx.fillText(
+          new Date().toLocaleString("fr-FR", {
+            timeZone: "Europe/Paris",
+            dateStyle: "short",
+            timeStyle: "short",
+          }) + " Paris",
+          0,
+          46,
+        );
+        document.body.style.setProperty(
+          "--trace",
+          "url(" + tile.toDataURL() + ")",
+        );
+        document.body.classList.add("marked");
+      }
       async function start() {
+        watermark();
+        setInterval(watermark, 15000);
+        document.addEventListener("visibilitychange", () => {
+          if (!document.hidden) watermark();
+        });
+
         $("login").classList.add("hidden");
         $("app").classList.remove("hidden");
         $("who").textContent = me.pseudo;

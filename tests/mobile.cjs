@@ -79,6 +79,19 @@ const { chromium } = require("playwright-core"),
         assert(size <= w, id + " overflow at " + w);
       }
       await check("login");
+      assert.equal(await page.locator("body.marked").count(), 0);
+      const verifyMark = async () =>
+        assert(
+          await page.evaluate(() => {
+            const style = getComputedStyle(document.body, "::after");
+            return (
+              style.backgroundImage.includes("data:image/png") &&
+              style.pointerEvents === "none" &&
+              style.position === "fixed"
+            );
+          }),
+        );
+
       await page.fill("#code", "0000");
       await page.click("#loginForm button");
       await page.waitForSelector("#bell");
@@ -93,15 +106,37 @@ const { chromium } = require("playwright-core"),
         await page.click('[data-page="' + id + '"]');
         await page.waitForSelector("#" + id);
         await check(id);
+        await verifyMark();
       }
       assert((await page.innerText("#adminOutput")).includes("TEST"));
       user.role = "player";
       await page.reload();
       await page.waitForSelector("#home");
       assert.equal(await page.locator("#bell").count(), 0);
+      await verifyMark();
       console.log(w, "OK");
       await page.close();
     }
+    const phone = async () => {
+      const page = await browser.newPage({
+        userAgent:
+          "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1",
+      });
+      await page.route("**/*", (route) =>
+        route.fulfill({
+          path: require("node:path").resolve("index.html"),
+          contentType: "text/html",
+        }),
+      );
+      await page.goto("https://test.local/");
+      const id = await page.evaluate(() => deviceId());
+      await page.reload();
+      assert.equal(await page.evaluate(() => deviceId()), id);
+      await page.close();
+      return id;
+    };
+    assert.notEqual(await phone(), await phone());
+    console.log("Identical iPhone user agents, distinct browser IDs OK");
   } finally {
     await browser.close();
   }
