@@ -506,8 +506,8 @@
         pointer-events: none;
         user-select: none;
         z-index: 2147483647;
-        background: var(--trace) center / 216px 116px repeat;
-        opacity: 0.125;
+        background: var(--trace) center / 132px 120px repeat;
+        opacity: 0.14;
         print-color-adjust: exact;
       }
       body.marked #secret::after {
@@ -1152,26 +1152,26 @@
 
       function watermark() {
         const tile = document.createElement("canvas");
-        tile.width = 432;
-        tile.height = 232;
+        tile.width = 264;
+        tile.height = 240;
         const ctx = tile.getContext("2d");
-        ctx.translate(216, 116);
-        ctx.rotate(-Math.PI / 8);
+        const time = new Date().toLocaleString("fr-FR", {
+          timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short",
+        });
         ctx.textAlign = "center";
         ctx.fillStyle = "#ffe2a6";
-        ctx.font = "bold 27px system-ui";
-        ctx.fillText(me.pseudo, 0, -6, 370);
-        ctx.font = "bold 20px monospace";
-        ctx.fillText("BLACKOPS #" + me.id.slice(0, 8).toUpperCase(), 0, 21);
-        ctx.fillText(
-          new Date().toLocaleString("fr-FR", {
-            timeZone: "Europe/Paris",
-            dateStyle: "short",
-            timeStyle: "short",
-          }) + " Paris",
-          0,
-          46,
-        );
+        // Décaler une rangée sur deux et raccorder les bords du motif.
+        for (const [x,y] of [[132,54],[0,174],[264,174]]) {
+          ctx.save();
+          ctx.translate(x,y);
+          ctx.rotate(-Math.PI / 11);
+          ctx.font = "bold 20px system-ui";
+          ctx.fillText(me.pseudo, 0, -8, 226);
+          ctx.font = "bold 16px monospace";
+          ctx.fillText("BLACKOPS #" + me.id.slice(0, 8).toUpperCase(), 0, 12);
+          ctx.fillText(time + " Paris", 0, 31, 222);
+          ctx.restore();
+        }
         document.body.style.setProperty(
           "--trace",
           "url(" + tile.toDataURL() + ")",
