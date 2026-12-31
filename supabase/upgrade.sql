@@ -1,0 +1,129 @@
+alter table public.blackops_sessions add column sid uuid default gen_random_uuid() unique,
+ add column seen timestamptz, add column device bigint;
+alter table public.blackops_login_attempts add column succeeded boolean;
+create index bo_attempt_time on public.blackops_login_attempts(ip_hash,attempted_at);
+create index bo_history_time on public.stock_events(account_id,created_at desc);
+create index bo_sessions_user on public.blackops_sessions(account_id,expires_at);
+create table public.bo_log(
+ id bigint generated always as identity primary key, at timestamptz default now(),
+ kind text not null, actor uuid, target uuid, detail text, sid uuid,
+ alert boolean default false, readers uuid[] default '{}', reserve bigint);
+alter table public.bo_log enable row level security;
+revoke all on public.bo_log from public,anon,authenticated;
+create index bo_alert on public.bo_log(alert,id desc);
+insert into public.bo_log(kind,reserve) select 'Ouverture',sum(current_stock) from public.attack_stock join public.blackops_accounts on account_id=id where is_active;
+
+create function public.bo_request(op text, tok text, b jsonb) returns jsonb
+language plpgsql set search_path=public,pg_temp as $$
+declare
+ a blackops_accounts; m blackops_accounts; s blackops_sessions;
+ t uuid; d bigint; k bigint; n int; old_stock int; label text; pin text;
+ fresh boolean; since timestamptz:=now()-interval '15 minutes';
+ online timestamptz:=now()-interval '90 seconds';
+ today timestamptz:=date_trunc('day',now(),'Europe/Paris');
+begin
+ if op='login' then
+  if b->>'ip' is null then raise exception 'Missing attempt key'; end if;
+  perform pg_advisory_xact_lock(hashtext(b->>'ip'));
+  select count(*) into n from blackops_login_attempts where ip_hash=b->>'ip' and attempted_at>=since and succeeded is not true;
+  if n>=5 then return '{"status":429,"error":"Réessaie dans 15 minutes."}'; end if;
+  if b->>'code' ~ '^([0-9]{4}|[0-9]{12})$' then
+   select * into a from blackops_accounts where is_active and code_hash=extensions.crypt(b->>'code',code_hash) limit 1 for share;
+  end if;
+  insert into blackops_login_attempts(ip_hash,succeeded) values(b->>'ip',a.id is not null);
+  if a.id is null then
+   if n=4 then insert into bo_log(kind,alert) values('5 échecs en 15 minutes',true); end if;
+   return '{"status":401,"error":"Code incorrect."}';
+  end if;
+  perform pg_advisory_xact_lock(21,hashtext(a.id::text));
+  label:=concat_ws(' · ',b->>'device',b->>'browser');
+  select id into d from device_sessions where account_id=a.id and device_fingerprint_hash in (b->>'fp',encode(extensions.digest(a.id::text||':'||(b->>'legacy'),'sha256'),'hex')) order by last_seen_at desc limit 1;
+  fresh:=d is null;
+  if fresh then
+   insert into device_sessions(account_id,device_fingerprint_hash,device_type,operating_system,browser)
+    values(a.id,b->>'fp',b->>'device',b->>'os',b->>'browser') returning id into d;
+  else update device_sessions set last_seen_at=now(),login_count=login_count+1 where id=d; end if;
+  insert into blackops_sessions(token_hash,account_id,expires_at,seen,device)
+   values(tok,a.id,now()+interval '7 days',now(),d) returning * into s;
+  insert into bo_log(kind,actor,detail,sid,alert) values(case when fresh then 'Nouvel appareil' else 'Connexion' end,a.id,label,s.sid,fresh);
+  if exists(select from blackops_sessions where account_id=a.id and sid<>s.sid and seen>online and expires_at>now()) then
+   insert into bo_log(kind,actor,detail,sid,alert) values('Sessions simultanées',a.id,label,s.sid,true);
+  end if;
+  return jsonb_build_object('account',jsonb_build_object('id',a.id,'role',a.role,'pseudo',a.pseudo,'is_primary_admin',a.is_primary_admin));
+ end if;
+ select * into s from blackops_sessions where token_hash=tok and expires_at>now();
+ select * into a from blackops_accounts where id=s.account_id and is_active;
+ if a.id is null then return '{"status":401,"error":"Session terminée."}'; end if;
+ if op='pulse' then
+  update blackops_sessions set seen=now() where sid=s.sid;
+  return jsonb_build_object('unread',case when a.role='admin' then (select count(*) from bo_log where alert and not a.id=any(readers)) end);
+ end if;
+ if op='stock' then
+  t:=coalesce((b->>'account_id')::uuid,a.id);
+  n:=(b->>'stock')::int;
+  label:=left(trim(b->>'note'),250);
+  if n is null or n not between 0 and 100000 or (t<>a.id and (a.role<>'admin' or coalesce(length(label),0)<3)) then
+   return '{"status":403,"error":"Stock ou justification invalide."}'; end if;
+  perform pg_advisory_xact_lock(42);
+  select current_stock into old_stock from attack_stock join blackops_accounts on account_id=id where id=t and is_active for update;
+  if not found or (b?'expected' and old_stock is distinct from (b->>'expected')::int) then
+   return '{"status":409,"error":"Stock modifié. Actualise avant de confirmer."}'; end if;
+  if old_stock=n then return '{}'; end if;
+  perform blackops_set_stock(t,n,a.id,case when t=a.id then 'player_declaration' else 'admin_adjustment' end,label);
+  insert into bo_log(kind,actor,target,detail,reserve) select 'Stock',a.id,t,concat(old_stock,' → ',n,' ',label),sum(current_stock) from attack_stock join blackops_accounts on account_id=id where is_active;
+  return '{}';
+ end if;
+ if a.role<>'admin' then return '{"status":403,"error":"Accès refusé."}'; end if;
+ if op='dashboard' then
+  return jsonb_build_object(
+   'sessions',(select jsonb_agg(jsonb_build_object('sid',sid,'account_id',account_id,'device',device,'seen',seen,'created_at',created_at,'online',seen>online,'self',sid=s.sid)) from blackops_sessions where expires_at>now()),
+   'devices',(select jsonb_agg(to_jsonb(x)-'device_fingerprint_hash' order by last_seen_at desc) from device_sessions x),
+   'today',(select count(*) from bo_log where at>=today and kind in ('Connexion','Nouvel appareil')),
+   'newCount',(select count(*) from bo_log where at>=today and kind='Nouvel appareil'),
+   'alerts',(select jsonb_agg((to_jsonb(x)-'readers')||jsonb_build_object('unread',not a.id=any(readers)) order by id desc) from bo_log x where alert),
+   'audit',(select jsonb_agg(x order by at desc) from (select at,kind,actor,target,detail,reserve from bo_log where not alert and kind<>'Connexion' order by id desc limit 200)x),
+   'events',(select jsonb_agg(x order by created_at desc) from stock_events x),
+   'players',(select jsonb_agg(jsonb_build_object('id',id,'pseudo',pseudo,'role',role,'is_active',is_active,'current_stock',current_stock) order by current_stock desc) from blackops_accounts left join attack_stock on account_id=id));
+ end if;
+ if op='read' then
+  update bo_log set readers=array_append(readers,a.id) where alert and not a.id=any(readers) and id=any(array(select jsonb_array_elements_text(b->'ids')::bigint));
+  return '{}';
+ end if;
+ if op='revoke' then
+  update blackops_sessions set expires_at=now() where sid=(b->>'sid')::uuid and expires_at>now() returning account_id into t;
+  if not found then return '{"status":409,"error":"Session déjà terminée."}'; end if;
+ elsif op in ('create','rename','disable','enable','reset') then
+  perform pg_advisory_xact_lock(42);
+  if op<>'create' then
+   select * into m from blackops_accounts where id=(b->>'id')::uuid for update;
+   if not found or m.role<>'player' or m.is_primary_admin then return '{"status":403,"error":"Compte protégé."}'; end if;
+   t:=m.id;
+  end if;
+  if op in ('rename','create') then
+   label:=upper(trim(b->>'pseudo'));
+   if label is null or label !~ '^[A-Z0-9_]{2,24}$' or exists(select from blackops_accounts where upper(pseudo)=label) then
+    return '{"status":409,"error":"Pseudo indisponible ou invalide."}'; end if;
+  end if;
+  if op in ('reset','create') then
+   pin:=b->>'pin';
+   if pin is null or pin !~ '^[0-9]{12}$' or exists(select from blackops_accounts where code_hash=extensions.crypt(pin,code_hash)) then
+    return '{"status":409,"error":"Génération impossible. Réessaie."}'; end if;
+  end if;
+  case op
+   when 'create' then
+    insert into blackops_accounts(pseudo,code_hash) values(label,extensions.crypt(pin,extensions.gen_salt('bf',6))) returning id into t;
+    insert into attack_stock(account_id) values(t);
+    insert into fake_stock_views(viewer_id,subject_id,displayed_stock)
+     select t,id,0 from blackops_accounts where id<>t union all select id,t,0 from blackops_accounts where id<>t;
+   when 'reset' then update blackops_accounts set code_hash=extensions.crypt(pin,extensions.gen_salt('bf',6)) where id=t;
+   when 'rename' then update blackops_accounts set pseudo=label where id=t; label:=m.pseudo||' → '||label;
+   else update blackops_accounts set is_active=(op='enable') where id=t;
+  end case;
+  if op in ('disable','reset') then update blackops_sessions set expires_at=now() where account_id=t and expires_at>now(); end if;
+ elsif op<>'export' then return '{"status":404,"error":"Action inconnue."}';
+ end if;
+ insert into bo_log(kind,actor,target,detail,reserve) select op,a.id,t,label,sum(current_stock) from attack_stock join blackops_accounts on account_id=id where is_active;
+ return jsonb_strip_nulls(jsonb_build_object('id',t,'code',pin));
+end $$;
+revoke execute on function public.bo_request(text,text,jsonb) from public,anon,authenticated;
+grant execute on function public.bo_request(text,text,jsonb) to service_role;

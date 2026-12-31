@@ -1,93 +1,1326 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090909"><title>BLACKOPS · Réserves</title>
-<style>
-:root{color-scheme:dark;--bg:#090909;--panel:#141414;--line:#302719;--gold:#d5ad62;--muted:#a59b8a;--red:#a84b42}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -15%,#302313 0,#111 36%,#090909 72%);color:#f4eee3;font:15px/1.5 Inter,system-ui,sans-serif;min-height:100vh}button,input{font:inherit}button{cursor:pointer}.wrap{max-width:1100px;margin:auto;padding:28px 18px 70px}.brand{text-align:center;margin:24px 0 34px}.brand .sig{font-size:12px;letter-spacing:.48em;color:var(--gold)}h1{font-size:clamp(34px,7vw,58px);letter-spacing:.16em;margin:4px 0;font-weight:800}.sub{color:var(--muted);letter-spacing:.14em;text-transform:uppercase;font-size:11px}.panel{background:linear-gradient(145deg,#191714,#101010);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 16px 45px #0007}.login{max-width:410px;margin:0 auto}.label{display:block;color:var(--muted);font-size:12px;letter-spacing:.1em;text-transform:uppercase;margin:16px 0 7px}input{width:100%;background:#090909;border:1px solid #51432b;border-radius:10px;padding:14px;color:#fff;outline:none}input:focus{border-color:var(--gold)}.code{text-align:center;font-size:28px;letter-spacing:.45em}.btn{border:1px solid #947541;background:linear-gradient(120deg,#b78c48,#e2c17c);color:#16110a;font-weight:800;border-radius:10px;padding:12px 17px;width:100%;margin-top:16px}.btn.secondary{background:#211c14;color:var(--gold);border-color:#54452b}.btn.ghost{width:auto;background:transparent;color:var(--gold);padding:8px 12px}.muted{color:var(--muted)}.error{color:#ff9d8e;margin-top:12px;min-height:22px}.top{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:20px}.who{color:var(--gold);font-weight:700;letter-spacing:.12em}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.family-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.stat{padding:18px}.stat strong{display:block;font-size:34px;color:var(--gold)}.stat span{font-size:11px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase}.section{margin-top:18px}.section h2{font-size:14px;letter-spacing:.18em;color:var(--gold);text-transform:uppercase;margin:0 0 14px}.row{display:flex;gap:10px;align-items:center}.row input{flex:1}.players{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.player{border:1px solid #30291e;background:#100f0d;padding:11px 12px;border-radius:10px;display:flex;justify-content:space-between;gap:8px}.player b{font-size:13px}.count{color:var(--gold);font-weight:800}.history{display:grid;gap:8px}.event{padding:11px 13px;border-left:2px solid var(--gold);background:#100f0d;border-radius:6px;font-size:13px}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.hidden{display:none!important}.warning{font-size:12px;color:#9e9688;margin-top:14px}.tag{border:1px solid #51432b;color:var(--gold);padding:3px 8px;border-radius:30px;font-size:10px;text-transform:uppercase}@media(max-width:700px){.grid{grid-template-columns:1fr 1fr}.players{grid-template-columns:repeat(2,minmax(0,1fr))}.wrap{padding:15px 12px 50px}.panel{padding:17px}.top{align-items:flex-start}}@media(max-width:420px){.grid,.players{grid-template-columns:1fr}}
-</style></head><body><main class="wrap"><header class="brand"><div class="sig">DOSSIER CONFIDENTIEL</div><h1>BLACKOPS</h1><div class="sub">Gestion des réserves · Accès sécurisé</div></header>
-<section id="login" class="panel login"><h2 style="text-align:center;color:var(--gold);letter-spacing:.18em">IDENTIFICATION</h2><p class="muted" style="text-align:center">Saisis ton code personnel à 4 chiffres.</p><form id="loginForm"><label class="label" for="code">Code personnel</label><input id="code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="4" pattern="[0-9]{4}" placeholder="••••" required><button class="btn">ACCÉDER AU DOSSIER</button></form><div id="loginError" class="error"></div><p class="warning">Les codes sont personnels. Ne les partage pas. Les connexions et caractéristiques du navigateur sont journalisées pour la sécurité.</p></section>
-<section id="app" class="hidden"><div class="top"><div><div class="sub">Session authentifiée</div><div class="who" id="who"></div></div><button id="logout" class="btn ghost">Déconnexion ↗</button></div>
-<div class="grid family-grid"><div class="panel stat"><span>Total détenu par la famille</span><strong id="familyTotal">—</strong><small class="muted">Réserves réelles cumulées</small></div><div class="panel stat"><span>Mes attaques en réserve</span><strong id="myStock">—</strong><small class="muted">Stock actuellement détenu</small></div><div class="panel stat"><span>Joueurs enregistrés</span><strong id="playerCount">69</strong><small class="muted">Comptes actifs</small></div><div class="panel stat"><span>Mon statut</span><strong id="role" style="font-size:22px">JOUEUR</strong><small class="muted">Accès selon habilitation</small></div></div>
-<div class="panel section"><h2>Mettre à jour mon stock</h2><p class="muted">Indique le nombre total d'attaques que tu possèdes actuellement. Ce chiffre remplace ton ancien stock.</p><form id="stockForm"><label class="label" for="stockInput">Nombre d'attaques détenues</label><div class="row"><input id="stockInput" type="number" min="0" max="100000" step="1" required placeholder="Ex. 12"><button class="btn" style="width:auto;margin:0;white-space:nowrap">ENREGISTRER</button></div><div id="stockMessage" class="error"></div></form></div>
-<div class="panel section"><h2>Réserves des joueurs</h2><p class="muted" id="listHint">Les chiffres affichés sont des compteurs de consultation personnalisés.</p><div id="players" class="players"></div></div>
-<div class="panel section"><h2>Mon historique</h2><div id="history" class="history"><span class="muted">Chargement…</span></div></div>
-<div id="adminPanel" class="panel section hidden">
-<h2>Centre de commandement · Administration</h2>
-<p class="muted">Accès réservé à FARAH, SNIPER, LEWIS et CHUIPALA. Les actions effectuées ici sont enregistrées dans l'historique.</p>
-<div class="panel" style="margin-top:14px">
-<h2>Gestion des membres</h2>
-<p class="muted">Ajoute un membre avec un code généré automatiquement ou désactive un compte sans effacer son historique.</p>
-<form id="memberAddForm">
-<label class="label" for="newMemberPseudo">Pseudo du nouveau membre</label>
-<div class="row"><input id="newMemberPseudo" maxlength="24" placeholder="Ex. TORNADE" required pattern="[A-Za-z0-9_]{2,24}"><button class="btn" type="submit" style="width:auto;margin:0;white-space:nowrap">AJOUTER</button></div>
-</form>
-<div id="memberAddMessage" class="error"></div>
-<div id="newMemberCode" class="event hidden"></div>
-<label class="label" for="memberManageSelect">Désactiver un compte</label>
-<div class="row"><select id="memberManageSelect" style="flex:1;background:#090909;color:#fff;border:1px solid #51432b;border-radius:10px;padding:13px"></select><button class="btn secondary" id="memberRemoveBtn" type="button" style="width:auto;margin:0">DÉSACTIVER</button></div>
-<div id="memberRemoveMessage" class="error"></div>
-</div>
-<div class="tabs">
-<button class="btn secondary" id="adminRefresh" style="width:auto;margin:0">Vue d'ensemble</button>
-<button class="btn secondary" id="deviceRefresh" style="width:auto;margin:0">Appareils & connexions</button>
-<button class="btn secondary hidden" id="codesBtn" style="width:auto;margin:0">Accès des membres</button>
-<button class="btn secondary hidden" id="ombreBtn" style="width:auto;margin:0">PROTOCOLE OMBRE</button>
-</div>
-<div class="grid" style="margin:14px 0">
-<div class="panel stat"><span>Comptes joueurs</span><strong id="admPlayers">—</strong></div>
-<div class="panel stat"><span>Attaques réelles en stock</span><strong id="admTotal">—</strong></div>
-<div class="panel stat"><span>Administrateurs</span><strong>4</strong></div>
-</div>
-<div class="panel" style="margin-top:14px">
-<h2>Gestion individuelle des stocks</h2>
-<label class="label" for="admTarget">Choisir un joueur</label>
-<select id="admTarget" style="width:100%;background:#090909;color:#fff;border:1px solid #51432b;border-radius:10px;padding:13px"></select>
-<div class="grid" style="margin-top:10px">
-<div><label class="label" for="admCurrent">Stock réel actuel</label><input id="admCurrent" readonly></div>
-<div><label class="label" for="admNewStock">Nouveau stock réel</label><input id="admNewStock" type="number" min="0" max="100000" step="1"></div>
-</div>
-<label class="label" for="admNote">Motif de la modification</label><input id="admNote" maxlength="250" placeholder="Ex. correction après dépense / récompense">
-<button class="btn" id="admSave" style="max-width:260px">ENREGISTRER LA MODIFICATION</button>
-<div id="admMessage" class="error"></div>
-<button class="btn secondary" id="admHistory" style="max-width:260px">Voir l'historique du joueur</button>
-</div>
-<div class="panel" style="margin-top:14px"><h2>Liste complète des stocks réels</h2><div id="adminOutput" class="history"></div></div>
-<div class="panel" style="margin-top:14px"><h2>Journal du joueur sélectionné</h2><div id="admPlayerHistory" class="history"><span class="muted">Sélectionne un joueur puis consulte son historique.</span></div></div>
-</div>
-</section><footer class="warning" style="text-align:center;margin-top:24px">BLACKOPS · Accès privé · Les appareils affichés sont estimés depuis le navigateur et ne constituent pas une identification matérielle certaine.</footer></main>
-<script>
-const SUPA="https://oqfsscyzgvcmlvywirqs.supabase.co";
-const API=SUPA+"/functions/v1/blackops-api";
-const STOCK_API=SUPA+"/functions/v1/blackops-my-stock";
-const KEY="sb_publishable_Y0NeQTuQMnhv4u0OCR7rFQ_iY85u4o7";
-const $=id=>document.getElementById(id);let token="",me=null;
-function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-function deviceId(){let v=localStorage.getItem("bo_device");if(!v){v=crypto.randomUUID();localStorage.setItem("bo_device",v)}return v;}
-async function call(path,opts={}){const r=await fetch(API+"/"+path,{...opts,headers:{"Content-Type":"application/json","apikey":KEY,"Authorization":"Bearer "+token,"x-device-id":deviceId(),...(opts.headers||{})}});const j=await r.json();if(!r.ok)throw Error(j.error||"Erreur");return j;}
-async function stockCall(path,opts={}){const r=await fetch(STOCK_API+"/"+path,{...opts,headers:{"Content-Type":"application/json","apikey":KEY,"Authorization":"Bearer "+token,...(opts.headers||{})}});const j=await r.json();if(!r.ok)throw Error(j.error||"Erreur");return j;}
-function showApp(){ $("login").classList.add("hidden");$("app").classList.remove("hidden");$("who").textContent=me.pseudo;$("role").textContent=me.role==="admin"?"ADMIN":"JOUEUR";$("adminPanel").classList.toggle("hidden",me.role!=="admin");$("codesBtn").classList.toggle("hidden",me.role!=="admin");$("ombreBtn").classList.toggle("hidden",me.pseudo!=="LEWIS");}
-async function load(){showApp();const [mine,players,hist,family]=await Promise.all([stockCall("my-stock"),call("players"),call("history"),call("family-total")]);$("familyTotal").textContent=family.total;$("myStock").textContent=mine.stock;$("stockInput").value=mine.stock;$("playerCount").textContent=players.players.length;$("players").innerHTML=players.players.map(p=>'<div class="player"><b>'+esc(p.pseudo)+(p.is_self?' <span class="tag">Moi</span>':'')+'</b><span class="count">'+(p.is_self?esc(mine.stock):esc(p.stock))+'</span></div>').join("");$("listHint").textContent=me.role==="admin"?"Les administrateurs voient les stocks réels.":"Les chiffres affichés sont personnalisés et ne représentent pas nécessairement les stocks réels.";$("history").innerHTML=hist.events.length?hist.events.map(e=>'<div class="event"><b>'+esc(e.new_stock)+' attaques</b> <span class="muted">('+ (e.delta>=0?"+":"")+esc(e.delta)+')</span><br><span class="muted">'+new Date(e.created_at).toLocaleString("fr-FR")+' · '+esc(e.event_type)+'</span>'+(e.note?'<br>'+esc(e.note):'')+'</div>').join(""):'<span class="muted">Aucune modification enregistrée.</span>';if(me.role==="admin")await adminPanelLoad();}
-$("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginError").textContent="";try{const r=await fetch(API+"/login",{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY,"x-device-id":deviceId()},body:JSON.stringify({code:$("code").value})});const j=await r.json();if(!r.ok)throw Error(j.error||"Code incorrect");token=j.token;me=j.account;sessionStorage.setItem("bo_token",token);sessionStorage.setItem("bo_account",JSON.stringify(me));await load();}catch(err){$("loginError").textContent=err.message;}});
-$("stockForm").addEventListener("submit",async e=>{e.preventDefault();$("stockMessage").textContent="";try{await stockCall("stock",{method:"POST",body:JSON.stringify({stock:Number($("stockInput").value)})});$("stockMessage").textContent="Stock enregistré.";await load();}catch(err){$("stockMessage").textContent=err.message;}});
-$("logout").onclick=async()=>{try{await call("logout",{method:"POST"})}catch{}token="";me=null;sessionStorage.clear();$("app").classList.add("hidden");$("login").classList.remove("hidden");$("code").value="";};
-let adminPlayers=[];
-async function adminPanelLoad(){
- const r=await call("admin/overview");adminPlayers=r.players||[];
- $("admPlayers").textContent=adminPlayers.length;
- $("admTotal").textContent=adminPlayers.reduce((s,p)=>s+Number(p.current_stock||0),0);
- $("adminOutput").innerHTML=adminPlayers.map(p=>'<div class="event"><b>'+esc(p.pseudo)+'</b> · <strong style="color:var(--gold)">'+esc(p.current_stock??0)+'</strong> attaques <span class="muted">· '+esc(p.role)+'</span></div>').join("");
- $("admTarget").innerHTML=adminPlayers.filter(p=>p.is_active).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.pseudo)+(p.role==="admin"?" · ADMIN":"")+'</option>').join("");
- $("memberManageSelect").innerHTML=adminPlayers.filter(p=>p.is_active && p.role!=="admin" && !p.is_primary_admin && !["FARAH","SNIPER","LEWIS","CHUIPALA"].includes(String(p.pseudo).toUpperCase())).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.pseudo)+'</option>').join("");
- updateAdminTarget();
-}
-function updateAdminTarget(){const p=adminPlayers.find(x=>x.id===$("admTarget").value);if(!p)return;$("admCurrent").value=Number(p.current_stock||0);$("admNewStock").value=Number(p.current_stock||0);$("admMessage").textContent="";}
-$("adminRefresh").onclick=async()=>{try{await adminPanelLoad();}catch(e){$("adminOutput").textContent=e.message;}};
-$("admTarget").addEventListener("change",updateAdminTarget);
-$("admSave").onclick=async()=>{const id=$("admTarget").value;const stock=Number($("admNewStock").value);if(!Number.isInteger(stock)||stock<0||stock>100000){$("admMessage").textContent="Stock invalide.";return;}if(!confirm("Confirmer le remplacement du stock réel de ce joueur ?"))return;try{await call("stock",{method:"POST",body:JSON.stringify({account_id:id,stock,note:$("admNote").value})});$("admMessage").textContent="Stock modifié et historique enregistré.";await adminPanelLoad();await load();}catch(e){$("admMessage").textContent=e.message;}};
-$("admHistory").onclick=async()=>{try{const id=$("admTarget").value;const r=await call("history?account_id="+encodeURIComponent(id));$("admPlayerHistory").innerHTML=r.events.length?r.events.map(e=>'<div class="event"><b>'+esc(e.previous_stock)+' → '+esc(e.new_stock)+' attaques</b> <span class="muted">('+(e.delta>=0?"+":"")+esc(e.delta)+')</span><br><span class="muted">'+new Date(e.created_at).toLocaleString("fr-FR")+' · '+esc(e.event_type)+'</span>'+(e.note?'<br>'+esc(e.note):'')+'</div>').join(""):'<span class="muted">Aucun historique pour ce joueur.</span>';}catch(e){$("admPlayerHistory").textContent=e.message;}};
-$("memberAddForm").addEventListener("submit",async e=>{e.preventDefault();$("memberAddMessage").textContent="Création en cours…";$("newMemberCode").classList.add("hidden");try{const r=await call("admin/members",{method:"POST",body:JSON.stringify({pseudo:$("newMemberPseudo").value})});$("memberAddMessage").textContent="Compte créé avec succès."; $("newMemberCode").classList.remove("hidden");$("newMemberCode").innerHTML='<b>'+esc(r.member.pseudo)+'</b><br>Code personnel : <strong style="color:var(--gold);font-size:22px;letter-spacing:.25em">'+esc(r.code)+'</strong><br><span class="muted">Note ce code et communique-le uniquement au membre. Il ne sera plus affiché après fermeture.</span><button class="btn ghost" id="copyNewMemberCode" type="button" style="margin:8px 0 0">COPIER LE CODE</button>';$("copyNewMemberCode").onclick=async()=>{try{await navigator.clipboard.writeText(r.code);$("copyNewMemberCode").textContent="COPIÉ ✓";}catch{$("copyNewMemberCode").textContent="Copie impossible";}};$("newMemberPseudo").value="";await adminPanelLoad();await load();}catch(err){$("memberAddMessage").textContent=err.message;}});
-$("memberRemoveBtn").onclick=async()=>{const id=$("memberManageSelect").value;if(!id){$("memberRemoveMessage").textContent="Aucun compte disponible.";return;}const p=adminPlayers.find(x=>x.id===id);if(!p)return;if(!confirm("Désactiver définitivement l'accès de "+p.pseudo+" ? Son historique et ses stocks seront conservés."))return;try{const r=await call("admin/members/remove",{method:"POST",body:JSON.stringify({account_id:id})});$("memberRemoveMessage").textContent="Compte "+r.pseudo+" désactivé. Historique conservé.";await adminPanelLoad();await load();}catch(err){$("memberRemoveMessage").textContent=err.message;}};
-$("deviceRefresh").onclick=async()=>{try{const r=await call("admin/devices");$("adminOutput").innerHTML=r.devices.map(d=>'<div class="event"><b>'+esc(d.pseudo)+'</b> · '+esc(d.device_type)+' / '+esc(d.operating_system)+' / '+esc(d.browser)+'<br><span class="muted">Première : '+new Date(d.first_seen_at).toLocaleString("fr-FR")+' · Dernière : '+new Date(d.last_seen_at).toLocaleString("fr-FR")+' · '+esc(d.login_count)+' connexion(s)</span></div>').join("")||"Aucun appareil enregistré.";}catch(e){$("adminOutput").textContent=e.message;}};
-$("codesBtn").onclick=async()=>{try{const r=await call("admin/codes");const codes=r.codes||[];$("adminOutput").innerHTML='<p class="warning">Codes de connexion personnels. Réservé aux administrateurs : communique uniquement son code à chaque membre.</p><label class="label" for="codeSearch">Rechercher un membre</label><input id="codeSearch" placeholder="Pseudo du membre"><div id="memberCodes" class="history" style="margin-top:12px"></div>';
-const renderCodes=()=>{const q=$("codeSearch").value.trim().toLocaleLowerCase("fr");const rows=codes.filter(c=>String(c.pseudo).toLocaleLowerCase("fr").includes(q));$("memberCodes").innerHTML=rows.map((c,i)=>'<div class="event" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><span><b>'+esc(c.pseudo)+'</b><br><strong style="color:var(--gold);letter-spacing:.2em;font-size:18px">'+esc(c.code)+'</strong></span><button class="btn ghost copyMemberCode" data-index="'+i+'" style="margin:0">Copier le code</button></div>').join("")||'<span class="muted">Aucun membre trouvé.</span>';document.querySelectorAll(".copyMemberCode").forEach(btn=>btn.onclick=async()=>{const c=rows[Number(btn.dataset.index)];try{await navigator.clipboard.writeText(String(c.code));btn.textContent="Copié ✓";}catch{btn.textContent="Copie impossible";}});};$("codeSearch").addEventListener("input",renderCodes);renderCodes();}catch(e){$("adminOutput").textContent=e.message;}};
-$("ombreBtn").onclick=async()=>{try{const r=await call("ombre");$("adminOutput").innerHTML='<div class="event"><b>'+esc(r.watermark)+'</b><br><span class="muted">Consultation tracée · '+esc(r.signature)+'</span></div>'+r.players.map(p=>'<div class="event">'+esc(p.pseudo)+' · <b>'+esc(p.stock)+'</b></div>').join("");}catch(e){$("adminOutput").textContent=e.message;}};
-(async()=>{const t=sessionStorage.getItem("bo_token"),a=sessionStorage.getItem("bo_account");if(t&&a){token=t;me=JSON.parse(a);try{await call("me");await load()}catch{sessionStorage.clear();token="";me=null;}}})();
-</script></body></html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#090909" />
+    <title>BLACKOPS · Réserves</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #090909;
+        --panel: #141414;
+        --line: #302719;
+        --gold: #d5ad62;
+        --muted: #a59b8a;
+        --red: #a84b42;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: radial-gradient(
+          ellipse at 50% -15%,
+          #302313 0,
+          #111 36%,
+          #090909 72%
+        );
+        color: #f4eee3;
+        font:
+          15px/1.5 Inter,
+          system-ui,
+          sans-serif;
+        min-height: 100vh;
+      }
+      button,
+      input {
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      .wrap {
+        max-width: 1100px;
+        margin: auto;
+        padding: 28px 18px 70px;
+      }
+      .brand {
+        text-align: center;
+        margin: 24px 0 34px;
+      }
+      .brand .sig {
+        font-size: 12px;
+        letter-spacing: 0.48em;
+        color: var(--gold);
+      }
+      h1 {
+        font-size: clamp(34px, 7vw, 58px);
+        letter-spacing: 0.16em;
+        margin: 4px 0;
+        font-weight: 800;
+      }
+      .sub {
+        color: var(--muted);
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        font-size: 11px;
+      }
+      .panel {
+        background: linear-gradient(145deg, #191714, #101010);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 22px;
+        box-shadow: 0 16px 45px #0007;
+      }
+      .login {
+        max-width: 410px;
+        margin: 0 auto;
+      }
+      .label {
+        display: block;
+        color: var(--muted);
+        font-size: 12px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        margin: 16px 0 7px;
+      }
+      input {
+        width: 100%;
+        background: #090909;
+        border: 1px solid #51432b;
+        border-radius: 10px;
+        padding: 14px;
+        color: #fff;
+        outline: none;
+      }
+      input:focus {
+        border-color: var(--gold);
+      }
+      .code {
+        text-align: center;
+        font-size: 28px;
+        letter-spacing: 0.45em;
+      }
+      .btn {
+        border: 1px solid #947541;
+        background: linear-gradient(120deg, #b78c48, #e2c17c);
+        color: #16110a;
+        font-weight: 800;
+        border-radius: 10px;
+        padding: 12px 17px;
+        width: 100%;
+        margin-top: 16px;
+      }
+      .btn.secondary {
+        background: #211c14;
+        color: var(--gold);
+        border-color: #54452b;
+      }
+      .btn.ghost {
+        width: auto;
+        background: transparent;
+        color: var(--gold);
+        padding: 8px 12px;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .error {
+        color: #ff9d8e;
+        margin-top: 12px;
+        min-height: 22px;
+      }
+      .top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 20px;
+      }
+      .who {
+        color: var(--gold);
+        font-weight: 700;
+        letter-spacing: 0.12em;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+      }
+      .family-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      .stat {
+        padding: 18px;
+      }
+      .stat strong {
+        display: block;
+        font-size: 34px;
+        color: var(--gold);
+      }
+      .stat span {
+        font-size: 11px;
+        color: var(--muted);
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+      .section {
+        margin-top: 18px;
+      }
+      .section h2 {
+        font-size: 14px;
+        letter-spacing: 0.18em;
+        color: var(--gold);
+        text-transform: uppercase;
+        margin: 0 0 14px;
+      }
+      .row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+      .row input {
+        flex: 1;
+      }
+      .players {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 9px;
+      }
+      .player {
+        border: 1px solid #30291e;
+        background: #100f0d;
+        padding: 11px 12px;
+        border-radius: 10px;
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .player b {
+        font-size: 13px;
+      }
+      .count {
+        color: var(--gold);
+        font-weight: 800;
+      }
+      .history {
+        display: grid;
+        gap: 8px;
+      }
+      .event {
+        padding: 11px 13px;
+        border-left: 2px solid var(--gold);
+        background: #100f0d;
+        border-radius: 6px;
+        font-size: 13px;
+      }
+      .tabs {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+      }
+      .hidden {
+        display: none !important;
+      }
+      .warning {
+        font-size: 12px;
+        color: #9e9688;
+        margin-top: 14px;
+      }
+      .tag {
+        border: 1px solid #51432b;
+        color: var(--gold);
+        padding: 3px 8px;
+        border-radius: 30px;
+        font-size: 10px;
+        text-transform: uppercase;
+      }
+      @media (max-width: 700px) {
+        .grid {
+          grid-template-columns: 1fr 1fr;
+        }
+        .players {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .wrap {
+          padding: 15px 12px 50px;
+        }
+        .panel {
+          padding: 17px;
+        }
+        .top {
+          align-items: flex-start;
+        }
+      }
+      @media (max-width: 420px) {
+        .grid,
+        .players {
+          grid-template-columns: 1fr;
+        }
+      }
+      :root {
+        --gold: #edc47b;
+        --muted: #bbb5aa;
+        --line: #39342a;
+      }
+      body {
+        background:
+          radial-gradient(ellipse at 50% 0, #31271766, transparent 58%),
+          linear-gradient(90deg, #ffffff03 1px, transparent 1px),
+          linear-gradient(#ffffff03 1px, transparent 1px), #090a0b;
+        background-size:
+          auto,
+          54px 54px,
+          54px 54px,
+          auto;
+      }
+      * {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .panel,
+      dialog {
+        background: linear-gradient(135deg, #1c1c1d, #111214);
+        border: 1px solid #ffffff16;
+        border-radius: 20px;
+        color: #faf6ee;
+      }
+      .login {
+        padding: clamp(20px, 5vw, 36px);
+        max-width: 455px;
+        border-top: 2px solid var(--gold);
+      }
+      .login h2 {
+        font-size: 15px;
+      }
+      .code {
+        font-size: 21px;
+        letter-spacing: 0.18em;
+      }
+      .brand svg {
+        display: block;
+        margin: 0 auto 15px;
+        filter: drop-shadow(0 5px 16px #eeba5144);
+      }
+      .brand h1 span,
+      .event b {
+        color: var(--gold);
+      }
+      body:has(#app:not(.hidden)) .brand {
+        display: flex;
+        align-items: center;
+        margin: 0;
+        gap: 12px;
+      }
+      body:has(#app:not(.hidden)) .brand :is(.sig, .sub) {
+        display: none;
+      }
+      body:has(#app:not(.hidden)) .brand svg {
+        width: 32px;
+        margin: 0;
+      }
+      body:has(#app:not(.hidden)) h1 {
+        font-size: 21px;
+      }
+      button,
+      select {
+        background: #242426;
+        color: #eee;
+        border: 1px solid #ffffff22;
+        border-radius: 10px;
+        padding: 10px 14px;
+        min-height: 44px;
+        font: inherit;
+        transition: 0.18s;
+      }
+      button:hover,
+      button[aria-current="true"] {
+        border-color: var(--gold);
+        background: #352b1e;
+        color: var(--gold);
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: progress;
+      }
+      nav,
+      .actions {
+        display: flex;
+        gap: 7px;
+        flex-wrap: wrap;
+        margin: 15px 0;
+      }
+      nav {
+        border-bottom: 1px solid var(--line);
+        padding-bottom: 14px;
+      }
+      nav button {
+        font-weight: 600;
+        font-size: 14px;
+      }
+      .stat:first-child {
+        background:
+          radial-gradient(circle at 100% 100%, #75522480, transparent 65%),
+          repeating-radial-gradient(
+            circle at 105% 120%,
+            transparent 0 11px,
+            #f6bd5622 12px 13px
+          ),
+          #211b13;
+        border-color: #745835;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+        gap: 12px;
+      }
+      .stat strong {
+        font-size: clamp(22px, 4vw, 36px);
+        font-variant-numeric: tabular-nums;
+      }
+      .event,
+      .player {
+        background: #ffffff05;
+        border-color: #ffffff21;
+        margin: 6px 0;
+      }
+      .event.unread {
+        border-color: var(--gold);
+        background: #dca54212;
+      }
+      .event button {
+        margin: 6px;
+      }
+      .row {
+        flex-wrap: wrap;
+      }
+      .row input {
+        min-width: 115px;
+      }
+      input,
+      select {
+        font-size: 16px;
+        max-width: 100%;
+      }
+      select {
+        width: 100%;
+        margin: 10px 0;
+      }
+      #toast {
+        position: fixed;
+        bottom: 22px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: #f6d69a;
+        color: #16130e;
+        padding: 15px;
+        border-radius: 14px;
+        z-index: 5;
+        width: min(90%, 420px);
+        box-shadow: 0 10px 50px #000b;
+      }
+      #toast:empty {
+        display: none;
+      }
+      #toast:not(:empty),
+      article,
+      .login {
+        animation: appear 0.24s ease;
+      }
+      @keyframes appear {
+        from {
+          opacity: 0;
+          translate: 0 7px;
+        }
+      }
+      dialog {
+        width: min(92%, 420px);
+        padding: 24px;
+      }
+      dialog::backdrop {
+        background: #000c;
+      }
+      #pin {
+        font: bold 23px monospace;
+        color: var(--gold);
+        letter-spacing: 0.12em;
+      }
+      @media (max-width: 700px) {
+        .grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .stat {
+          padding: 13px;
+        }
+        .stat span,
+        .stat small {
+          letter-spacing: 0.03em;
+          font-size: 11px;
+        }
+        .row > * {
+          flex-basis: 100% !important;
+          width: 100% !important;
+        }
+        .top {
+          flex-wrap: wrap;
+        }
+        .who {
+          font-size: 19px;
+        }
+        nav button {
+          flex: auto;
+          padding: 8px;
+        }
+        .brand .sig {
+          letter-spacing: 0.23em;
+        }
+        .section h2 {
+          letter-spacing: 0.09em;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+      body[aria-busy]::before {
+        content: "";
+        position: fixed;
+        top: 0;
+        left: 0;
+        height: 3px;
+        background: var(--gold);
+        width: 100%;
+        z-index: 10;
+        animation: appear 0.6s infinite alternate;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <header class="brand">
+        <svg
+          width="70"
+          viewBox="0 0 80 80"
+          fill="none"
+          stroke="#edc47b"
+          stroke-width="3"
+          aria-hidden="true"
+        >
+          <path d="M40 3 72 15V43L40 75 8 43V15Z" />
+          <path
+            fill="#edc47b"
+            stroke="none"
+            d="M16 21 37 29V39L16 30ZM64 21 43 29V39L64 30ZM16 36 40 47 64 36 40 62Z"
+          />
+        </svg>
+        <div class="sig">DOSSIER CONFIDENTIEL</div>
+        <h1>BLACK<span>OPS</span></h1>
+        <div class="sub">Gestion des réserves · Accès sécurisé</div>
+      </header>
+      <section id="login" class="panel login">
+        <h2
+          style="text-align: center; color: var(--gold); letter-spacing: 0.18em"
+        >
+          IDENTIFICATION
+        </h2>
+        <p class="muted" style="text-align: center">
+          Saisis ton code personnel (4 ou 12 chiffres).
+        </p>
+        <form id="loginForm">
+          <label class="label" for="code">Code personnel</label
+          ><input
+            id="code"
+            class="code"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            type="password"
+            maxlength="12"
+            pattern="[0-9]{4}([0-9]{8})?"
+            placeholder="••••"
+            required
+          /><button class="btn">ACCÉDER AU DOSSIER</button>
+        </form>
+        <div id="loginError" class="error"></div>
+        <p class="warning">
+          Les codes sont personnels. Ne les partage pas. Pour sécuriser les
+          accès, nous enregistrons un identifiant aléatoire du navigateur sous
+          forme hachée, le type d’appareil, le système, le navigateur, les
+          horaires et une empreinte de l’adresse IP. Aucun IMEI, numéro de
+          téléphone ou emplacement précis.
+        </p>
+      </section>
+      <section id="app" class="hidden">
+        <div class="top">
+          <div>
+            <div class="sub">Session authentifiée</div>
+            <div class="who" id="who"></div>
+          </div>
+          <button id="logout" class="btn ghost">Déconnexion ↗</button>
+        </div>
+        <nav id="nav"></nav>
+        <article id="home">
+          <div class="grid family-grid">
+            <div class="panel stat">
+              <span>Total détenu par la famille</span
+              ><strong id="familyTotal">—</strong
+              ><small class="muted">Réserves réelles cumulées</small>
+            </div>
+            <div class="panel stat">
+              <span>Mes attaques en réserve</span><strong id="myStock">—</strong
+              ><small class="muted">Stock actuellement détenu</small>
+            </div>
+            <div class="panel stat">
+              <span>Joueurs enregistrés</span><strong id="playerCount">—</strong
+              ><small class="muted">Comptes actifs</small>
+            </div>
+            <div class="panel stat">
+              <span>Mon statut</span
+              ><strong id="role" style="font-size: 22px">JOUEUR</strong
+              ><small class="muted">Accès selon habilitation</small>
+            </div>
+          </div>
+          <div class="panel section">
+            <h2>Mettre à jour mon stock</h2>
+            <p class="muted">
+              Indique le nombre total d'attaques que tu possèdes actuellement.
+              Ce chiffre remplace ton ancien stock.
+            </p>
+            <form id="stockForm">
+              <label class="label" for="stockInput"
+                >Nombre d'attaques détenues</label
+              >
+              <div class="row">
+                <input
+                  id="stockInput"
+                  type="number"
+                  min="0"
+                  max="100000"
+                  step="1"
+                  required
+                  placeholder="Ex. 12"
+                /><button
+                  class="btn"
+                  style="width: auto; margin: 0; white-space: nowrap"
+                >
+                  ENREGISTRER
+                </button>
+              </div>
+              <div id="stockMessage" class="error"></div>
+            </form>
+          </div>
+          <div class="panel section">
+            <h2>Réserves des joueurs</h2>
+            <p class="muted" id="listHint">
+              Les chiffres affichés sont des compteurs de consultation
+              personnalisés.
+            </p>
+            <div id="players" class="players"></div>
+          </div>
+          <div class="panel section">
+            <h2>Mon historique</h2>
+            <div id="history" class="history">
+              <span class="muted">Chargement…</span>
+            </div>
+          </div>
+        </article>
+        <article id="board" hidden>
+          <div class="grid" id="stats"></div>
+          <div class="panel section">
+            <h2>Évolution des réserves</h2>
+            <div id="trend"></div>
+          </div>
+          <div class="panel section">
+            <h2>Derniers mouvements</h2>
+            <div id="latest"></div>
+          </div>
+          <div class="panel section">
+            <h2>Classement · comptes actifs</h2>
+            <div id="ranking"></div>
+          </div>
+          <div class="panel section">
+            <h2>Journal administratif</h2>
+            <div id="audit"></div>
+          </div>
+        </article>
+        <article id="members" class="panel section" hidden>
+          <h2>Fiches individuelles</h2>
+          <button id="add">＋ Ajouter un membre</button>
+          <label class="label" for="search">Rechercher un pseudo</label
+          ><input id="search" type="search" />
+          <select id="pick" aria-label="Membre"></select>
+          <div id="profile"></div>
+        </article>
+        <article id="alerts" class="panel section" hidden>
+          <h2>Centre de notifications</h2>
+          <p class="muted">
+            Un nouveau navigateur ou l’effacement des données locales peut
+            déclencher une alerte. Cela ne prouve pas un partage de compte.
+          </p>
+          <button id="all">Tout marquer comme lu</button>
+          <div id="feed"></div>
+        </article>
+        <article id="journal" class="panel section" hidden>
+          <h2>Historique des stocks</h2>
+          <select id="filter" aria-label="Filtrer par membre"></select>
+          <label>Date (heure de Paris)<input type="date" id="date" /></label>
+          <div class="actions"><button id="csv">Exporter en CSV</button></div>
+          <div id="events"></div>
+        </article>
+        <article id="ombre" class="panel section" hidden>
+          <h2>Protocole Ombre</h2>
+          <div id="adminOutput"></div>
+        </article>
+        <dialog id="secret">
+          <h2>Code personnel</h2>
+          <p id="pin"></p>
+          Transmets-le en privé. Il ne sera plus affiché après fermeture.
+          <form method="dialog"><button class="btn">Fermer</button></form>
+        </dialog>
+        <div id="toast" role="status"></div>
+      </section>
+      <footer class="warning" style="text-align: center; margin-top: 24px">
+        BLACKOPS · Accès privé · Les appareils affichés sont estimés depuis le
+        navigateur et ne constituent pas une identification matérielle certaine.
+      </footer>
+    </main>
+    <script>
+      const SUPA = "https://oqfsscyzgvcmlvywirqs.supabase.co";
+      const API = SUPA + "/functions/v1/blackops-api";
+      const STOCK_API = SUPA + "/functions/v1/blackops-my-stock";
+      const KEY = "sb_publishable_Y0NeQTuQMnhv4u0OCR7rFQ_iY85u4o7";
+      const $ = (id) => document.getElementById(id);
+      let token = "",
+        me = null;
+      function esc(s) {
+        return String(s ?? "").replace(
+          /[&<>"']/g,
+          (c) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#39;",
+            })[c],
+        );
+      }
+      function deviceId() {
+        let v = localStorage.getItem("bo_device");
+        if (!v) {
+          v = crypto.randomUUID();
+          localStorage.setItem("bo_device", v);
+        }
+        return v;
+      }
+      let data = {},
+        page = "home",
+        busy = false,
+        timer,
+        unread = -1,
+        expected,
+        dirty = false;
+      const stamp = (t) =>
+        t
+          ? new Date(t).toLocaleString("fr-FR", { timeZone: "Europe/Paris" })
+          : "—";
+      const day = (t) =>
+        new Date(t).toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+      function toast(msg) {
+        $("toast").textContent = msg;
+        clearTimeout(timer);
+        timer = setTimeout(() => ($("toast").textContent = ""), 4500);
+      }
+      function exit() {
+        sessionStorage.removeItem("bo_token");
+        sessionStorage.removeItem("bo_account");
+        location.reload();
+      }
+      async function call(path, opts = {}, base = API) {
+        const headers = {
+          "Content-Type": "application/json",
+          apikey: KEY,
+          "x-device-id": deviceId(),
+        };
+        if (token) headers.Authorization = "Bearer " + token;
+        const r = await fetch(base + "/" + path, {
+          ...opts,
+          headers,
+          cache: "no-store",
+          signal: AbortSignal.timeout(20000),
+        });
+        if (r.status === 401 && path !== "login") {
+          exit();
+          throw Error("Session terminée");
+        }
+        const j = await r.json();
+        if (!r.ok) throw Error(j.error || "Action impossible");
+        return j;
+      }
+      const post = (path, b = {}) =>
+        call(path, { method: "POST", body: JSON.stringify(b) });
+      const stockCall = (path) => call(path, {}, STOCK_API);
+      async function run(fn) {
+        if (busy) return;
+        busy = true;
+        const btn = document.activeElement;
+        if (btn?.tagName === "BUTTON") btn.disabled = true;
+        document.body.setAttribute("aria-busy", "true");
+        try {
+          await fn();
+        } catch (e) {
+          if (!me) $("loginError").textContent = e.message;
+          else toast(e.message);
+        } finally {
+          busy = false;
+          if (btn?.tagName === "BUTTON") btn.disabled = false;
+          document.body.removeAttribute("aria-busy");
+        }
+      }
+      async function load() {
+        const [mine, players, hist, family] = await Promise.all([
+          stockCall("my-stock"),
+          call("players"),
+          call("history"),
+          call("family-total"),
+        ]);
+        $("familyTotal").textContent = family.total;
+        $("myStock").textContent = mine.stock;
+        if (!dirty) {
+          expected = mine.stock;
+          $("stockInput").value = mine.stock;
+        }
+        $("playerCount").textContent = players.players.length;
+        $("players").innerHTML = players.players
+          .map(
+            (p) =>
+              '<div class="player"><b>' +
+              esc(p.pseudo) +
+              (p.is_self ? ' <span class="tag">Moi</span>' : "") +
+              '</b><span class="count">' +
+              (p.is_self ? esc(mine.stock) : esc(p.stock)) +
+              "</span></div>",
+          )
+          .join("");
+        $("listHint").textContent =
+          me.role === "admin"
+            ? "Les administrateurs voient les stocks réels."
+            : "Les chiffres affichés sont personnalisés et ne représentent pas nécessairement les stocks réels.";
+        $("history").innerHTML = hist.events.length
+          ? hist.events
+              .map(
+                (e) =>
+                  '<div class="event"><b>' +
+                  esc(e.new_stock) +
+                  ' attaques</b> <span class="muted">(' +
+                  (e.delta >= 0 ? "+" : "") +
+                  esc(e.delta) +
+                  ')</span><br><span class="muted">' +
+                  new Date(e.created_at).toLocaleString("fr-FR") +
+                  " · " +
+                  esc(e.event_type) +
+                  "</span>" +
+                  (e.note ? "<br>" + esc(e.note) : "") +
+                  "</div>",
+              )
+              .join("")
+          : '<span class="muted">Aucune modification enregistrée.</span>';
+      }
+      const nameOf = (id) =>
+        esc(data.players.find((x) => x.id === id)?.pseudo || "—");
+      const row = (x) => '<div class="event">' + x + "</div>";
+      const action = (op, title, id = "") =>
+        '<button data-op="' +
+        op +
+        '" data-id="' +
+        esc(id) +
+        '">' +
+        title +
+        "</button>";
+      const logs = {
+        create: "Création",
+        disable: "Désactivation",
+        enable: "Réactivation",
+        reset: "Nouveau code",
+        rename: "Renommage",
+        export: "Export CSV",
+        revoke: "Révocation",
+      };
+      const eventRow = (e) =>
+        row(
+          "<b>" +
+            nameOf(e.account_id) +
+            " · " +
+            e.previous_stock +
+            " → " +
+            e.new_stock +
+            "</b> (" +
+            (e.delta > 0 ? "+" : "") +
+            e.delta +
+            ")<br>" +
+            stamp(e.created_at) +
+            " · par " +
+            nameOf(e.changed_by) +
+            "<br>" +
+            esc(e.note),
+        );
+      function renderBoard() {
+        const active = data.players.filter((x) => x.is_active);
+        const stats = {
+          "Vols en réserve": active.reduce((a, x) => a + x.current_stock, 0),
+          Comptes: data.players.length,
+          "En ligne": new Set(
+            data.sessions.filter((x) => x.online).map((x) => x.account_id),
+          ).size,
+          "Connexions du jour": data.today,
+          "Nouveaux appareils du jour": data.newCount,
+          "Alertes non lues": unread,
+        };
+        $("stats").innerHTML = Object.entries(stats)
+          .map(
+            ([k, v]) =>
+              '<div class="panel stat"><span>' +
+              k +
+              "</span><strong>" +
+              v +
+              "</strong></div>",
+          )
+          .join("");
+        $("ranking").innerHTML = active
+          .map((p, i) =>
+            row(
+              action("profile", i + 1 + " · " + esc(p.pseudo), p.id) +
+                " <b>" +
+                p.current_stock +
+                " vols</b>",
+            ),
+          )
+          .join("");
+        $("latest").innerHTML =
+          data.events.slice(0, 6).map(eventRow).join("") || "Aucun mouvement";
+        $("audit").innerHTML = data.audit
+          .map((x) =>
+            row(
+              stamp(x.at) +
+                " · " +
+                nameOf(x.actor) +
+                " · " +
+                esc(logs[x.kind] || x.kind) +
+                " " +
+                (x.target ? nameOf(x.target) : "") +
+                " " +
+                esc(x.detail),
+            ),
+          )
+          .join("");
+        const points = data.audit.filter((x) => x.reserve != null).reverse();
+        const vals = points.map((x) => x.reserve),
+          lo = Math.min(...vals),
+          hi = Math.max(...vals);
+        $("trend").innerHTML =
+          points.length < 2
+            ? "Premier relevé · " +
+              (vals[0] ?? "—") +
+              " vols. La courbe apparaîtra au prochain relevé."
+            : '<svg role="img" aria-label="Réserves par relevé" viewBox="0 0 600 115"><polyline fill="none" stroke="#edc47b" stroke-width="3" points="' +
+              vals
+                .map((v, i) =>
+                  [
+                    5 + (i * 590) / (vals.length - 1),
+                    105 - (95 * (v - lo)) / (hi - lo || 1),
+                  ].join(","),
+                )
+                .join(" ") +
+              '"/></svg>' +
+              stamp(points[0].at) +
+              " → " +
+              stamp(points.at(-1).at) +
+              " · " +
+              lo +
+              " à " +
+              hi +
+              " vols";
+      }
+      function options(list) {
+        return list
+          .map(
+            (x) =>
+              '<option value="' +
+              esc(x.id) +
+              '">' +
+              esc(x.pseudo) +
+              (x.is_active ? "" : " · inactif") +
+              "</option>",
+          )
+          .join("");
+      }
+      function pick(id) {
+        $("pick").innerHTML = options(
+          data.players.filter((x) =>
+            x.pseudo
+              .toLowerCase()
+              .includes($("search").value.trim().toLowerCase()),
+          ),
+        );
+        if ([...$("pick").options].some((o) => o.value === id))
+          $("pick").value = id;
+        profile();
+      }
+      function profile() {
+        const id = $("pick").value,
+          p = data.players.find((x) => x.id === id);
+        if (!p) {
+          $("profile").textContent = "Aucun résultat";
+          return;
+        }
+        const mine = (x) => x.account_id === id,
+          devices = data.devices.filter(mine);
+        $("profile").innerHTML =
+          "<h3>" +
+          esc(p.pseudo) +
+          " · " +
+          p.current_stock +
+          " vols</h3>Dernière connexion · " +
+          stamp(devices[0]?.last_seen_at) +
+          '<div class="actions">' +
+          (p.role === "player"
+            ? action("rename", "Renommer") +
+              action("reset", "Nouveau code") +
+              (p.is_active
+                ? action("disable", "Désactiver")
+                : action("enable", "Réactiver"))
+            : "Compte administrateur protégé") +
+          (p.is_active ? action("stock", "Corriger le stock") : "") +
+          "</div><h3>Sessions en cours</h3>" +
+          (data.sessions
+            .filter(mine)
+            .map((x) => {
+              const d = devices.find((y) => y.id === x.device);
+              return row(
+                esc(
+                  d ? d.device_type + " · " + d.browser : "Ancienne session",
+                ) +
+                  " · " +
+                  stamp(x.created_at) +
+                  (x.online ? " · en ligne" : "") +
+                  (x.self
+                    ? " · cette session"
+                    : action("revoke", "Révoquer", x.sid)),
+              );
+            })
+            .join("") || "Aucune") +
+          "<h3>Appareils</h3>" +
+          (devices
+            .map((x) =>
+              row(
+                esc(x.device_type + " · " + x.browser) +
+                  " · " +
+                  stamp(x.last_seen_at) +
+                  " · " +
+                  x.login_count +
+                  " connexion(s)",
+              ),
+            )
+            .join("") || "Aucun") +
+          "<h3>Historique</h3>" +
+          (data.events.filter(mine).map(eventRow).join("") ||
+            "Aucun mouvement");
+      }
+      function filtered() {
+        return data.events.filter(
+          (x) =>
+            (!$("filter").value || x.account_id === $("filter").value) &&
+            (!$("date").value || day(x.created_at) === $("date").value),
+        );
+      }
+      function journal() {
+        $("events").innerHTML =
+          filtered().map(eventRow).join("") || "Aucun mouvement";
+      }
+      function badge(n) {
+        if (!$("bell")) return;
+        if (unread >= 0 && n > unread) toast("Nouvelle alerte de sécurité");
+        unread = n;
+        $("bell").textContent = "🔔 Alertes · " + n;
+      }
+      async function refresh() {
+        if (page === "home") return load();
+        if (page === "ombre") return;
+        const r = await post("dashboard");
+        for (const k of ["events", "devices", "alerts", "sessions", "audit"])
+          r[k] ??= [];
+        data = r;
+        badge(data.alerts.filter((x) => x.unread).length);
+        if (page === "board") renderBoard();
+        if (page === "members") pick($("pick").value);
+        if (page === "journal") {
+          const id = $("filter").value;
+          $("filter").innerHTML =
+            '<option value="">Tous les membres</option>' +
+            options(data.players);
+          $("filter").value = id;
+          journal();
+        }
+        if (page === "alerts")
+          $("feed").innerHTML =
+            data.alerts
+              .map(
+                (x) =>
+                  '<div class="event ' +
+                  (x.unread ? "unread" : "") +
+                  '"><b>' +
+                  esc(x.kind) +
+                  "</b> · " +
+                  stamp(x.at) +
+                  "<br>" +
+                  nameOf(x.actor) +
+                  " " +
+                  esc(x.detail) +
+                  (x.unread
+                    ? action("read", "Marquer comme lu", x.id)
+                    : " · Lu") +
+                  (x.actor
+                    ? action("profile", "Voir les sessions", x.actor)
+                    : "") +
+                  "</div>",
+              )
+              .join("") || "Aucune alerte";
+      }
+      async function go(id) {
+        page = id;
+        $("adminOutput").replaceChildren();
+        document
+          .querySelectorAll("article")
+          .forEach((x) => (x.hidden = x.id !== id));
+        document
+          .querySelectorAll("nav button")
+          .forEach((x) =>
+            x.setAttribute("aria-current", x.dataset.page === id),
+          );
+        if (id === "ombre") return ombre();
+        await refresh();
+      }
+      const ombre = async () => {
+        try {
+          const r = await call("ombre");
+          $("adminOutput").innerHTML =
+            '<div class="event"><b>' +
+            esc(r.watermark) +
+            '</b><br><span class="muted">Consultation tracée · ' +
+            esc(r.signature) +
+            "</span></div>" +
+            r.players
+              .map(
+                (p) =>
+                  '<div class="event">' +
+                  esc(p.pseudo) +
+                  " · <b>" +
+                  esc(p.stock) +
+                  "</b></div>",
+              )
+              .join("");
+        } catch (e) {
+          $("adminOutput").textContent = e.message;
+        }
+      };
+      async function start() {
+        $("login").classList.add("hidden");
+        $("app").classList.remove("hidden");
+        $("who").textContent = me.pseudo;
+        $("role").textContent = me.role === "admin" ? "ADMIN" : "JOUEUR";
+        const pages = { home: "Mes réserves" };
+        if (me.role === "admin") {
+          Object.assign(pages, {
+            board: "Tableau de bord",
+            members: "Membres",
+            journal: "Mouvements",
+            alerts: "🔔 Alertes",
+          });
+          if (me.is_primary_admin && me.pseudo === "LEWIS")
+            pages.ombre = "Protocole Ombre";
+        }
+        for (const [id, title] of Object.entries(pages)) {
+          const btn = document.createElement("button");
+          btn.textContent = title;
+          btn.dataset.page = id;
+          if (id === "alerts") btn.id = "bell";
+          btn.onclick = () => run(() => go(id));
+          $("nav").append(btn);
+        }
+        badge((await post("pulse")).unread);
+        await go("home");
+      }
+      $("loginForm").onsubmit = (e) => {
+        e.preventDefault();
+        run(async () => {
+          const r = await post("login", { code: $("code").value });
+          token = r.token;
+          me = r.account;
+          $("code").value = "";
+          sessionStorage.setItem("bo_token", token);
+          await start();
+        });
+      };
+      $("logout").onclick = () =>
+        run(async () => {
+          try {
+            await post("logout");
+          } finally {
+            exit();
+          }
+        });
+      $("stockInput").oninput = () => (dirty = true);
+      $("stockForm").onsubmit = (e) => {
+        e.preventDefault();
+        run(async () => {
+          const stock = Number($("stockInput").value);
+          if (!confirm("Remplacer " + expected + " vols par " + stock + " ?"))
+            return;
+          try {
+            await post("stock", { stock, expected });
+            toast("Stock enregistré");
+          } finally {
+            dirty = false;
+            await load();
+          }
+        });
+      };
+      $("search").oninput = () => pick();
+      $("pick").onchange = profile;
+      $("filter").onchange = $("date").onchange = journal;
+      $("add").dataset.op = "create";
+      $("all").dataset.op = "read";
+      $("secret").onclose = () => ($("pin").textContent = "");
+      $("app").addEventListener("click", (e) => {
+        const { op, id } = e.target.dataset;
+        if (!op) return;
+        run(async () => {
+          if (op === "profile") {
+            $("search").value = "";
+            await go("members");
+            pick(id);
+            return;
+          }
+          const p = data.players.find((x) => x.id === $("pick").value);
+          let b = { id: p?.id };
+          if (op === "read")
+            b = {
+              ids: id
+                ? [Number(id)]
+                : data.alerts.filter((x) => x.unread).map((x) => x.id),
+            };
+          else if (op === "create" || op === "rename") {
+            b.pseudo = prompt(
+              "Pseudo · 2 à 24 lettres, chiffres ou _",
+              op === "rename" ? p.pseudo : "",
+            );
+            if (!b.pseudo) return;
+          } else if (op === "stock") {
+            const v = prompt("Nouveau stock de " + p.pseudo, p.current_stock);
+            if (!v?.trim()) return;
+            if (!Number.isInteger(+v) || +v < 0 || +v > 100000)
+              throw Error("Stock invalide");
+            const note = prompt(
+              "Justification obligatoire (3 caractères minimum)",
+            );
+            if (!note) return;
+            b = {
+              account_id: p.id,
+              stock: +v,
+              expected: p.current_stock,
+              note,
+            };
+            if (
+              !confirm(
+                p.pseudo + " · " + p.current_stock + " → " + v + " vols ?",
+              )
+            )
+              return;
+          } else if (op === "revoke") {
+            if (!confirm("Déconnecter cette session ?")) return;
+            b = { sid: id };
+          } else if (
+            !confirm(
+              logs[op] +
+                " pour " +
+                p.pseudo +
+                " ?" +
+                (op === "reset"
+                  ? " Le code actuel et les sessions seront invalidés."
+                  : ""),
+            )
+          )
+            return;
+          const r = await post(op, b);
+          if (r.code) {
+            $("pin").textContent = r.code;
+            $("secret").showModal();
+          } else toast("Modification enregistrée");
+          await refresh();
+          if (r.id && page === "members") {
+            $("search").value = "";
+            pick(r.id);
+          }
+        });
+      });
+      $("csv").onclick = () =>
+        run(async () => {
+          await post("export");
+          const raw = (id) =>
+            data.players.find((p) => p.id === id)?.pseudo || "";
+          const quote = (v) =>
+            '"' +
+            String(v ?? "")
+              .replace(/^([\s]*[=+@-])/, "'$1")
+              .replaceAll('"', '""') +
+            '"';
+          const rows = [
+            [
+              "Date (Paris)",
+              "Membre",
+              "Auteur",
+              "Avant",
+              "Après",
+              "Variation",
+              "Motif",
+            ],
+            ...filtered().map((x) => [
+              stamp(x.created_at),
+              raw(x.account_id),
+              raw(x.changed_by),
+              x.previous_stock,
+              x.new_stock,
+              x.delta,
+              x.note,
+            ]),
+          ];
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(
+            new Blob(
+              ["\ufeff" + rows.map((x) => x.map(quote).join(";")).join("\r\n")],
+              { type: "text/csv" },
+            ),
+          );
+          a.download = "blackops.csv";
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        });
+      setInterval(() => {
+        if (me && !busy && !document.hidden)
+          run(async () => {
+            badge((await post("pulse")).unread);
+            await refresh();
+          });
+      }, 30000);
+      token = sessionStorage.getItem("bo_token") || "";
+      if (token)
+        run(async () => {
+          me = (await call("me")).account;
+          await start();
+        });
+    </script>
+  </body>
+</html>
