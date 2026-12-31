@@ -138,7 +138,7 @@ const { chromium } = require("playwright-core"),
             actions.some(([k, v]) => k === "create" && v.pseudo === "EXEMPLE"),
           );
         }
-        await verifyMark();
+        assert.equal(await page.locator("body.marked").count(), 0);
       }
       assert((await page.innerText("#adminOutput")).includes("TEST"));
       user.role = "player";

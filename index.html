@@ -742,7 +742,7 @@
           Les connexions, sessions simultanées et alternances entre navigateurs
           sont journalisées. Les codes sont personnels. Ne les partage pas. Un
           filigrane avec ton pseudo, une référence de compte et l’heure apparaît
-          sur toutes les pages connectées. Pour sécuriser les accès, nous
+          sur les comptes membres uniquement. Pour sécuriser les accès, nous
           enregistrons un identifiant aléatoire du navigateur sous forme hachée,
           le type d’appareil, le système, le navigateur, les horaires et une
           empreinte de l’adresse IP. Aucun IMEI, numéro de téléphone ou
@@ -1530,11 +1530,13 @@
         document.body.classList.add("marked");
       }
       async function start() {
-        watermark();
-        setInterval(watermark, 15000);
-        document.addEventListener("visibilitychange", () => {
-          if (!document.hidden) watermark();
-        });
+        if (me.role !== "admin") {
+          watermark();
+          setInterval(watermark, 15000);
+          document.addEventListener("visibilitychange", () => {
+            if (!document.hidden) watermark();
+          });
+        }
 
         $("login").classList.add("hidden");
         $("app").classList.remove("hidden");
