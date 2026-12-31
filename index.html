@@ -548,6 +548,147 @@
         max-height: 52vh;
         overflow: auto;
       }
+
+      #directory:not([hidden]),
+      #players,
+      #ranking {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+      }
+      @media (max-width: 940px) {
+        #directory:not([hidden]),
+        #players,
+        #ranking {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 680px) {
+        #directory:not([hidden]),
+        #players,
+        #ranking {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 6px;
+        }
+      }
+      #directory {
+        margin-top: 12px;
+      }
+      #directory .memberLine,
+      #ranking .event,
+      #players .player {
+        margin: 0;
+        gap: 4px;
+        border: 1px solid #443b2d;
+        border-radius: 10px;
+        background: #191816;
+      }
+      #directory .memberLine {
+        font-size: 11px;
+        color: var(--gold);
+        padding-right: 3px;
+      }
+      #directory button {
+        padding: 5px 6px;
+        font-size: 13px;
+        font-weight: 650;
+        background: transparent;
+        border: 0;
+      }
+      #directory button:hover,
+      #ranking button:hover {
+        background: #ffffff0b;
+      }
+      #directory small {
+        font-size: 11px;
+        font-weight: 400;
+        margin-top: 3px;
+      }
+      #directory .remove {
+        font-size: 21px;
+        flex: 0 0 36px;
+      }
+      #directory [data-op="enable"] {
+        font-size: 11px;
+        color: var(--gold);
+        max-width: 52%;
+      }
+      #players .player {
+        align-items: center;
+        flex-wrap: wrap;
+        padding: 8px;
+      }
+      #ranking .event {
+        padding: 4px 8px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      #ranking button {
+        padding: 2px;
+        margin: 0;
+        font-size: 13px;
+        background: transparent;
+        border: 0;
+        text-align: left;
+      }
+      #ranking b {
+        white-space: nowrap;
+      }
+      @media (max-width: 480px) {
+        #members,
+        #home .section:has(#players),
+        #board .section:has(#ranking) {
+          padding: 12px 8px;
+        }
+        #directory button:first-child {
+          font-size: 12px;
+        }
+        #ranking .event {
+          display: grid;
+          gap: 0;
+        }
+      }
+      #members h2 {
+        margin: 0;
+        font-size: 12px;
+        letter-spacing: 0.09em;
+      }
+      .directoryHeader {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        margin-bottom: 8px;
+      }
+      #add {
+        font-size: 13px;
+        padding: 6px 10px;
+        flex-shrink: 0;
+      }
+      #search {
+        padding: 10px;
+      }
+      @media (max-width: 680px) {
+        nav {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 4px;
+          padding-bottom: 8px;
+          margin: 8px 0;
+        }
+        nav button {
+          padding: 3px;
+          font-size: 12px;
+        }
+        nav button:only-child {
+          grid-column: 1/-1;
+        }
+        #members {
+          margin-top: 8px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -702,10 +843,16 @@
           </div>
         </article>
         <article id="members" class="panel section" hidden>
-          <h2>Fiches individuelles</h2>
-          <button id="add">＋ Ajouter un membre</button>
-          <label class="label" for="search">Rechercher un pseudo</label
-          ><input id="search" type="search" />
+          <div class="directoryHeader">
+            <h2>Membres</h2>
+            <button id="add">＋ Ajouter un membre</button>
+          </div>
+          <label class="hidden" for="search">Rechercher un pseudo</label
+          ><input
+            id="search"
+            placeholder="Rechercher un pseudo"
+            type="search"
+          />
           <div id="directory"></div>
           <select hidden id="pick" aria-label="Membre"></select>
           <div id="profile"></div>
@@ -1075,7 +1222,13 @@
                   "profile",
                   esc(x.pseudo) +
                     "<small>" +
-                    (x.is_active ? esc(vigilance(x.id)) : "Désactivé") +
+                    (x.is_active
+                      ? esc(
+                          vigilance(x.id)
+                            .split(" · ")[0]
+                            .replace("Aucune alerte récente", "RAS"),
+                        )
+                      : "Désactivé") +
                     "</small>",
                   x.id,
                 ) +
