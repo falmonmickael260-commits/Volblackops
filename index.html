@@ -853,6 +853,34 @@
             placeholder="Rechercher un pseudo"
             type="search"
           />
+          <details style="margin-top: 8px">
+            <summary style="cursor: pointer; color: var(--gold)">
+              Identifier une capture
+            </summary>
+            <form id="capture">
+              <label
+                >Pseudo visible sur la capture<select
+                  required
+                  id="subject"
+                ></select
+              ></label>
+              <label
+                >Nombre de vols affiché<input
+                  id="amount"
+                  type="number"
+                  min="0"
+                  step="1"
+                  required
+              /></label>
+              <button class="btn">Rechercher</button>
+            </form>
+            <div id="matches" role="status"></div>
+            <p class="muted">
+              Seuls les compteurs personnalisés fournis depuis l’activation de
+              la recherche sont enregistrés. Compare plusieurs lignes et le
+              filigrane. Un résultat ne prouve pas qui a pris la capture.
+            </p>
+          </details>
           <div id="directory"></div>
           <select hidden id="pick" aria-label="Membre"></select>
           <div id="profile"></div>
@@ -1011,7 +1039,7 @@
         $("listHint").textContent =
           me.role === "admin"
             ? "Les administrateurs voient les stocks réels."
-            : "Les chiffres affichés sont personnalisés et ne représentent pas nécessairement les stocks réels.";
+            : "Ton stock est réel. Les autres compteurs sont personnalisés et enregistrés pour aider à identifier les captures diffusées.";
         $("history").innerHTML = hist.events.length
           ? hist.events
               .map(
@@ -1382,7 +1410,18 @@
         data = r;
         badge(data.alerts.filter((x) => x.unread).length);
         if (page === "board") renderBoard();
-        if (page === "members") pick($("pick").value);
+        if (page === "members") {
+          const prior = $("subject").value;
+          $("subject").innerHTML =
+            '<option value="">Choisir un joueur</option>' +
+            options(
+              [...data.players].sort((a, b) =>
+                a.pseudo.localeCompare(b.pseudo, "fr"),
+              ),
+            );
+          $("subject").value = prior;
+          pick($("pick").value);
+        }
         if (page === "journal") {
           const id = $("filter").value;
           $("filter").innerHTML =
@@ -1677,6 +1716,34 @@
           }
         });
       });
+      $("capture").oninput = () => $("matches").replaceChildren();
+      $("capture").onsubmit = (e) => {
+        e.preventDefault();
+        run(async () => {
+          const subject = $("subject").value,
+            amount = Number($("amount").value);
+          $("matches").replaceChildren();
+          const r = await post("capture", { subject, amount });
+          if (
+            subject !== $("subject").value ||
+            amount !== Number($("amount").value)
+          )
+            return;
+          $("matches").innerHTML =
+            r.matches
+              .map((x) =>
+                row(
+                  "Compte ayant reçu ce chiffre · " +
+                    action("profile", nameOf(x.viewer), x.viewer) +
+                    "<br>Premier relevé · " +
+                    stamp(x.first) +
+                    "<br>Dernier relevé · " +
+                    stamp(x.last),
+                ),
+              )
+              .join("") || "Aucune correspondance enregistrée.";
+        });
+      };
       $("csv").onclick = () =>
         run(async () => {
           await post("export");

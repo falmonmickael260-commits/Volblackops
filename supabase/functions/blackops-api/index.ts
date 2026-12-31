@@ -198,7 +198,28 @@ Deno.serve(async (req: Request) => {
       return json({ success: true });
     }
     if (req.method === "GET" && path === "me") return json({ account });
+    if (post && path === "capture") {
+      if (account.role !== "admin")
+        return json({ error: "Accès refusé." }, 403);
+      const { subject, amount } = await req.json();
+      if (!Number.isSafeInteger(amount) || amount < 0 || !subject)
+        return json({ error: "Valeur invalide." }, 400);
+      const { data, error } = await db.rpc("bo_display", {
+        tok,
+        lookup: { subject, amount },
+      });
+      if (error) throw error;
+      return json(data, data.status || 200);
+    }
     if (req.method === "GET" && path === "players") {
+      if (account.role !== "admin") {
+        const { data, error } = await db.rpc("bo_display", {
+          tok,
+          lookup: null,
+        });
+        if (error) throw error;
+        return json(data, data.status || 200);
+      }
       const { data: people, error } = await db
         .from("blackops_accounts")
         .select("id,pseudo,role")
@@ -206,25 +227,13 @@ Deno.serve(async (req: Request) => {
         .order("pseudo");
       if (error) throw error;
       const ids = (people || []).map((p) => p.id);
-      const isAdmin = account.role === "admin";
-      const table = isAdmin ? "attack_stock" : "fake_stock_views";
-      const query = isAdmin
-        ? db
-            .from(table)
-            .select("account_id,current_stock")
-            .in("account_id", ids)
-        : db
-            .from(table)
-            .select("subject_id,displayed_stock")
-            .eq("viewer_id", account.id)
-            .in("subject_id", ids);
-      const { data: counts, error: countError } = await query;
+      const { data: counts, error: countError } = await db
+        .from("attack_stock")
+        .select("account_id,current_stock")
+        .in("account_id", ids);
       if (countError) throw countError;
       const map = new Map(
-        (counts || []).map((x: any) => [
-          isAdmin ? x.account_id : x.subject_id,
-          isAdmin ? x.current_stock : x.displayed_stock,
-        ]),
+        (counts || []).map((x) => [x.account_id, x.current_stock]),
       );
       return json({
         players: (people || []).map((p) => ({
