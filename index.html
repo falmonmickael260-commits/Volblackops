@@ -442,10 +442,46 @@
       dialog::backdrop {
         background: #000c;
       }
+      #secret {
+        text-align: center;
+        border-top: 2px solid var(--gold);
+      }
+      #secret h2 {
+        margin: 0;
+        font-size: 19px;
+      }
+      #pinMember {
+        margin: 6px 0 16px;
+        font-weight: 650;
+      }
       #pin {
-        font: bold 23px monospace;
+        font: bold 40px monospace;
         color: var(--gold);
-        letter-spacing: 0.12em;
+        letter-spacing: 0.22em;
+        text-indent: 0.22em;
+        margin: 0;
+        padding: 14px 0;
+        border: 1px solid #55462e;
+        border-radius: 12px;
+        background: #100f0c;
+        -webkit-user-select: all;
+        user-select: all;
+      }
+      #copyStatus {
+        color: var(--gold);
+        margin-top: 6px;
+        font-size: 14px;
+      }
+      #pinHelp,
+      #codeHint {
+        font-size: 14px;
+        margin: 12px 0;
+      }
+      #profile [data-op="reset"] {
+        color: #16110a;
+        background: var(--gold);
+        font-weight: bold;
+        margin-bottom: 6px;
       }
       @media (max-width: 700px) {
         .grid {
@@ -720,7 +756,8 @@
           IDENTIFICATION
         </h2>
         <p class="muted" style="text-align: center">
-          Saisis ton code personnel (4 ou 12 chiffres).
+          Saisis ton code à 4 chiffres. Les anciens codes à 12 chiffres restent
+          valables jusqu’à leur remplacement.
         </p>
         <form id="loginForm">
           <label class="label" for="code">Code personnel</label
@@ -881,6 +918,9 @@
               filigrane. Un résultat ne prouve pas qui a pris la capture.
             </p>
           </details>
+          <p id="codeHint" class="muted">
+            Sélectionne un pseudo pour lui donner un nouveau code à 4 chiffres.
+          </p>
           <div id="directory"></div>
           <select hidden id="pick" aria-label="Membre"></select>
           <div id="profile"></div>
@@ -905,11 +945,25 @@
           <h2>Protocole Ombre</h2>
           <div id="adminOutput"></div>
         </article>
-        <dialog id="secret">
-          <h2>Code personnel</h2>
-          <p id="pin"></p>
-          Transmets-le en privé. Il ne sera plus affiché après fermeture.
-          <form method="dialog"><button class="btn">Fermer</button></form>
+        <dialog
+          id="secret"
+          aria-labelledby="pinTitle pinMember"
+          aria-describedby="pinHelp"
+        >
+          <h2 id="pinTitle">Nouveau code à 4 chiffres</h2>
+          <p id="pinMember"></p>
+          <p id="pin" dir="ltr"></p>
+          <button type="button" class="btn" id="copyPin" autofocus>
+            Copier le code
+          </button>
+          <div id="copyStatus" role="status"></div>
+          <p id="pinHelp" class="muted">
+            Envoie ce code en privé au membre. Après fermeture, il restera
+            valide, mais tu ne pourras plus le consulter.
+          </p>
+          <form method="dialog">
+            <button class="btn secondary">Fermer</button>
+          </form>
         </dialog>
         <div id="toast" role="status"></div>
       </section>
@@ -966,6 +1020,7 @@
         timer = setTimeout(() => ($("toast").textContent = ""), 4500);
       }
       function exit() {
+        clearPin();
         sessionStorage.removeItem("bo_token");
         sessionStorage.removeItem("bo_account");
         location.reload();
@@ -1241,6 +1296,7 @@
         $("pick").innerHTML = options(list);
         $("pick").value = id || "";
         $("directory").hidden = !!$("pick").value;
+        $("codeHint").hidden = $("directory").hidden;
         $("directory").innerHTML =
           list
             .map(
@@ -1249,6 +1305,9 @@
                 action(
                   "profile",
                   esc(x.pseudo) +
+                    (list.some((y) => y.id !== x.id && y.pseudo === x.pseudo)
+                      ? " #" + esc(x.id.slice(0, 8).toUpperCase())
+                      : "") +
                     "<small>" +
                     (x.is_active
                       ? esc(
@@ -1312,6 +1371,9 @@
           " · " +
           p.current_stock +
           " vols</h3>" +
+          (p.role === "player" && p.is_active
+            ? action("reset", "Nouveau code à 4 chiffres", p.id)
+            : "") +
           row(esc(vigilance(id))) +
           data.alerts
             .filter((x) => x.actor === id && x.decision === "pending")
@@ -1322,7 +1384,6 @@
           '<div class="actions">' +
           (p.role === "player"
             ? action("rename", "Renommer") +
-              action("reset", "Nouveau code") +
               (p.is_active
                 ? action("disable", "Désactiver")
                 : action("enable", "Réactiver"))
@@ -1607,7 +1668,30 @@
       $("filter").onchange = $("date").onchange = journal;
       $("add").dataset.op = "create";
       $("all").dataset.op = "read";
-      $("secret").onclose = () => ($("pin").textContent = "");
+      function clearPin() {
+        $("pin").textContent = "";
+        $("pinMember").textContent = "";
+        $("copyStatus").textContent = "";
+      }
+      $("secret").onclose = clearPin;
+      window.addEventListener("pagehide", () => {
+        if ($("secret").open) $("secret").close();
+        clearPin();
+      });
+      $("copyPin").onclick = async () => {
+        const code = $("pin").textContent;
+        if (!/^[0-9]{4}$/.test(code)) return;
+        try {
+          await navigator.clipboard.writeText(code);
+          if ($("pin").textContent === code)
+            $("copyStatus").textContent = "Code copié";
+        } catch {
+          if ($("pin").textContent !== code) return;
+          window.getSelection()?.selectAllChildren($("pin"));
+          $("copyStatus").textContent =
+            "Sélectionne les 4 chiffres et choisis « Copier ».";
+        }
+      };
       $("app").addEventListener("click", (e) => {
         const { op, id } = e.target.closest("button")?.dataset || {};
         if (!op) return;
@@ -1648,12 +1732,15 @@
             $("search").value = "";
             if (page !== "members") await go("members");
             pick(id);
+            $("profile").scrollIntoView({ block: "start" });
             return;
           }
           const p = data.players.find(
             (x) =>
               x.id ===
-              (id && ["disable", "enable"].includes(op) ? id : $("pick").value),
+              (id && ["disable", "enable", "reset"].includes(op)
+                ? id
+                : $("pick").value),
           );
           let b = { id: p?.id };
           if (op === "read")
@@ -1692,22 +1779,43 @@
           } else if (op === "revoke") {
             if (!confirm("Déconnecter cette session ?")) return;
             b = { sid: id };
+          } else if (op === "reset") {
+            if (!p?.is_active || p.role !== "player") return;
+            if (
+              !confirm(
+                "Générer un nouveau code à 4 chiffres pour " +
+                  p.pseudo +
+                  " #" +
+                  p.id.slice(0, 8).toUpperCase() +
+                  " ? Son ancien code sera annulé et ses sessions seront fermées. Ses vols seront conservés.",
+              )
+            ) return;
           } else if (
             !confirm(
               logs[op] +
                 " pour " +
                 p.pseudo +
                 " ?" +
-                (op === "reset"
-                  ? " Le code actuel et les sessions seront invalidés."
-                  : op === "disable"
-                    ? " Ses sessions seront fermées. Stocks et historique conservés."
-                    : ""),
+                (op === "disable"
+                  ? " Ses sessions seront fermées. Stocks et historique conservés."
+                  : ""),
             )
           )
             return;
           const r = await post(op, b);
-          if (r.code) {
+          if (op === "reset" || op === "create") {
+            if (
+              typeof r.code !== "string" ||
+              !/^[0-9]{4}$/.test(r.code) ||
+              !r.id ||
+              (op === "reset" && r.id !== p.id)
+            )
+              throw Error(
+                "Code indisponible. Actualise la fiche et demande un nouveau code.",
+              );
+            $("pinMember").textContent =
+              (op === "create" ? b.pseudo.trim().toUpperCase() : p.pseudo) +
+              " #" + r.id.slice(0, 8).toUpperCase();
             $("pin").textContent = r.code;
             $("secret").showModal();
           } else toast("Modification enregistrée");

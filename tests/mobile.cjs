@@ -29,6 +29,12 @@ const { chromium } = require("playwright-core"),
         },
       ];
       const actions = [];
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, "clipboard", {
+          value: { writeText: async (value) => { window.copiedText = value; } },
+          configurable: true,
+        });
+      });
       await page.route("**/*", (route) => {
         if (route.request().method() === "POST")
           actions.push([
@@ -41,6 +47,10 @@ const { chromium } = require("playwright-core"),
             path: require("node:path").resolve("index.html"),
             contentType: "text/html",
           });
+        if (route.request().url().endsWith("/reset"))
+          return route.fulfill({ json: { id: "b", code: "0042" } });
+        if (route.request().url().endsWith("/create"))
+          return route.fulfill({ json: { id: "c", code: "0321" } });
         return route.fulfill({
           json: {
             token: "fixture",
@@ -119,9 +129,30 @@ const { chromium } = require("playwright-core"),
         await check(id);
         if (id === "members") {
           assert.equal(await page.locator("#directory .remove").count(), 1);
+          await page.click('#directory [data-id="a"]');
+          assert.equal(await page.locator('#profile [data-op="reset"]').count(), 0);
+          await page.click('#profile [data-op="back"]');
           await page.click('#directory [data-id="b"] small');
           await page.waitForSelector("#timeline .event");
           await check("profile");
+          const reset = '#profile [data-op="reset"]';
+          page.once("dialog", (d) => d.dismiss());
+          await page.click(reset);
+          assert(!actions.some(([k]) => k === "reset"));
+          page.once("dialog", (d) => d.accept());
+          await page.click(reset);
+          await page.waitForSelector("#secret[open]");
+          await check("new code");
+          assert.deepStrictEqual(actions.filter(([k]) => k === "reset"), [
+            ["reset", { id: "b" }],
+          ]);
+          assert.equal(await page.innerText("#pin"), "0042");
+          assert((await page.innerText("#pinMember")).includes(players[1].pseudo));
+          assert(await page.$eval("#secret", (d) => d.scrollWidth <= d.clientWidth));
+          await page.click("#copyPin");
+          assert.equal(await page.evaluate(() => window.copiedText), "0042");
+          await page.click("#secret form button");
+          await page.waitForFunction(() => !document.getElementById("pin").textContent);
           page.once("dialog", (d) => d.accept());
           await page.click('#profile [data-op="approve"]');
           await check("approve");
@@ -133,7 +164,15 @@ const { chromium } = require("playwright-core"),
           assert(actions.some(([k, v]) => k === "disable" && v.id === "b"));
           page.once("dialog", (d) => d.accept("EXEMPLE"));
           await page.click("#add");
+          await page.waitForSelector("#secret[open]");
           await check("create");
+          assert.equal(await page.innerText("#pin"), "0321");
+          assert((await page.innerText("#pinMember")).includes("EXEMPLE"));
+          await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {value: null}));
+          await page.click("#copyPin");
+          assert((await page.innerText("#copyStatus")).includes("Sélectionne"));
+          await page.keyboard.press("Escape");
+          await page.waitForFunction(() => !document.getElementById("pin").textContent);
           assert(
             actions.some(([k, v]) => k === "create" && v.pseudo === "EXEMPLE"),
           );

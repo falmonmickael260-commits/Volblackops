@@ -68,3 +68,26 @@ assert.equal(
   401,
 );
 console.log("Ombre et retrait des codes OK");
+
+for (const [route, op, fields] of [
+  ["reset", "reset", { id: "fixture" }],
+  ["create", "create", { pseudo: "EXAMPLE" }],
+  ["admin/members", "create", { pseudo: "EXAMPLE" }],
+]) {
+  let received;
+  db.rpc = async (fn, body) => {
+    received = { fn, ...body };
+    return { data: { id: "fixture", code: "0042" } };
+  };
+  const res = await handle(new Request("https://test.local/functions/v1/blackops-api/" + route, {
+    method: "POST",
+    headers: { authorization: "Bearer fixture" },
+    body: JSON.stringify({ ...fields, pin: "untrusted", role: "admin" }),
+  }));
+  assert.equal(received.fn, "bo_request");
+  assert.equal(received.op, op);
+  assert.deepEqual(received.b, fields);
+  assert.equal((await res.json()).code, "0042");
+  assert.equal(res.headers.get("cache-control"), "no-store");
+}
+console.log("Création, remplacement et transmission du code OK");

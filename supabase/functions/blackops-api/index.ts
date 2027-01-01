@@ -171,13 +171,13 @@ Deno.serve(async (req: Request) => {
           : path === "admin/members/remove"
             ? "disable"
             : path;
-      const b = await req.json();
-      if (op === "create" || op === "reset") {
-        b.pin = Array.from(
-          crypto.getRandomValues(new Uint32Array(12)),
-          (v) => v % 10,
-        ).join("");
-      }
+      const body = await req.json();
+      // bo_request issues the unique code after verifying admin access.
+      const b = op === "create"
+        ? { pseudo: body?.pseudo }
+        : op === "reset"
+          ? { id: body?.id }
+          : body;
       const { data, error } = await db.rpc("bo_request", { op, tok, b });
       if (error) throw error;
       return json(data, data.status || 200);
