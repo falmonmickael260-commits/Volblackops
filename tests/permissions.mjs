@@ -5,6 +5,16 @@ let account,
   handle,
   writes = 0;
 const db = {
+  async rpc(fn, params) {
+    if (fn === "bo_display")
+      return { data: { players: [{ pseudo: "DEMO", stock: 100 }] } };
+    assert.equal(account.role, "admin");
+    assert.equal(fn, "bo_request");
+    assert.equal(params.op, "reserves");
+    return { data: { players: [
+      { pseudo: "DEMO", current_stock: 0, last_event: null, has_login: false },
+    ] } };
+  },
   from(table) {
     const query = {
       select() {
@@ -60,6 +70,10 @@ for (const [role, pseudo, is_primary_admin, status] of [
   const r = await get("ombre");
   assert.equal(r.status, status);
   assert.equal(!!(await r.json()).watermark, status === 200);
+  const [entry] = (await (await get("players")).json()).players;
+  assert.equal(entry.stock, role === "admin" ? 0 : 100);
+  assert.equal("has_login" in entry, role === "admin");
+  assert.equal("last_event" in entry, role === "admin");
   assert.equal((await get("admin/codes")).status, 404);
 }
 assert.equal(writes, 1);

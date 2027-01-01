@@ -65,6 +65,19 @@ const uaInfo = (ua: string) => ({
           ? "Safari"
           : "Autre",
 });
+type Reserve = {
+  id: string;
+  pseudo: string;
+  current_stock: number;
+  last_event: string | null;
+  has_login: boolean;
+};
+const reserveInfo = (p: Reserve) => ({
+  pseudo: p.pseudo,
+  stock: p.current_stock,
+  last_event: p.last_event,
+  has_login: p.has_login,
+});
 async function session(req: Request) {
   const token = (req.headers.get("authorization") || "").replace(
     /^Bearer\s+/i,
@@ -220,29 +233,14 @@ Deno.serve(async (req: Request) => {
         if (error) throw error;
         return json(data, data.status || 200);
       }
-      const { data: people, error } = await db
-        .from("blackops_accounts")
-        .select("id,pseudo,role")
-        .eq("is_active", true)
-        .order("pseudo");
+      const { data, error } = await db.rpc("bo_request", { op: "reserves", tok, b: {} });
       if (error) throw error;
-      const ids = (people || []).map((p) => p.id);
-      const { data: counts, error: countError } = await db
-        .from("attack_stock")
-        .select("account_id,current_stock")
-        .in("account_id", ids);
-      if (countError) throw countError;
-      const map = new Map(
-        (counts || []).map((x) => [x.account_id, x.current_stock]),
-      );
-      return json({
-        players: (people || []).map((p) => ({
-          id: p.id,
-          pseudo: p.pseudo,
-          stock: p.id === account.id ? undefined : (map.get(p.id) ?? 0),
-          is_self: p.id === account.id,
-        })),
-      });
+      if (data.error) return json(data, data.status);
+      return json({ players: data.players.map((p: Reserve) => ({
+        ...reserveInfo(p),
+        id: p.id,
+        is_self: p.id === account.id,
+      })) });
     }
     if (req.method === "GET" && path === "history") {
       const target =
@@ -256,6 +254,7 @@ Deno.serve(async (req: Request) => {
         )
         .eq("account_id", target)
         .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
         .limit(100);
       if (error) throw error;
       return json({ events: data });
@@ -289,19 +288,9 @@ Deno.serve(async (req: Request) => {
         account.pseudo !== "LEWIS"
       )
         return json({ error: "Protocole Ombre réservé à LEWIS." }, 403);
-      const { data: people, error } = await db
-        .from("blackops_accounts")
-        .select("id,pseudo")
-        .eq("is_active", true)
-        .order("pseudo");
+      const { data: roster, error } = await db.rpc("bo_request", { op: "reserves", tok, b: {} });
       if (error) throw error;
-      const { data: stocks } = await db
-        .from("attack_stock")
-        .select("account_id,current_stock")
-        .throwOnError();
-      const stockMap = new Map(
-        (stocks || []).map((x) => [x.account_id, x.current_stock]),
-      );
+      if (roster.error) return json(roster, roster.status);
       const nonce = random(8);
       const signature = (
         await hash(account.id + ":" + nonce + ":" + Date.now())
@@ -316,10 +305,7 @@ Deno.serve(async (req: Request) => {
       return json({
         watermark,
         signature,
-        players: (people || []).map((p) => ({
-          pseudo: p.pseudo,
-          stock: stockMap.get(p.id) || 0,
-        })),
+        players: roster.players.map(reserveInfo),
       });
     }
     if (req.method === "GET" && path === "family-total") {

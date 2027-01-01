@@ -204,6 +204,18 @@
         color: var(--gold);
         font-weight: 800;
       }
+      .stockStatus {
+        display: block;
+        flex-basis: 100%;
+        font: 500 12px/1.35 system-ui, sans-serif;
+        color: var(--muted);
+      }
+      .stockStatus.confirmed {
+        color: #a4d3ad;
+      }
+      #noStock {
+        margin-top: 10px;
+      }
       .history {
         display: grid;
         gap: 8px;
@@ -804,7 +816,7 @@
             </div>
             <div class="panel stat">
               <span>Mes attaques en réserve</span><strong id="myStock">—</strong
-              ><small class="muted">Stock actuellement détenu</small>
+              ><small class="muted" id="myStockStatus">Stock actuellement détenu</small>
             </div>
             <div class="panel stat">
               <span>Joueurs enregistrés</span><strong id="playerCount">—</strong
@@ -842,6 +854,9 @@
                   ENREGISTRER
                 </button>
               </div>
+              <button id="noStock" class="btn secondary" type="button" hidden>
+                Je n’ai aucun vol
+              </button>
               <div id="stockMessage" class="error"></div>
             </form>
           </div>
@@ -1029,8 +1044,8 @@
         const headers = {
           "Content-Type": "application/json",
           apikey: KEY,
-          "x-device-id": deviceId(),
         };
+        if (base === API) headers["x-device-id"] = deviceId();
         if (token) headers.Authorization = "Bearer " + token;
         const r = await fetch(base + "/" + path, {
           ...opts,
@@ -1066,6 +1081,29 @@
           document.body.removeAttribute("aria-busy");
         }
       }
+      function stockText(value, event, withUnit = false) {
+        if (value == null) return "—";
+        if (value === 0) return event ? "Rien" : "—";
+        return esc(value) + (withUnit ? (value === 1 ? " vol" : " vols") : "");
+      }
+      function stockStatus(p, own = false) {
+        if ((p.current_stock ?? p.stock) !== 0) return "";
+        if (p.last_event === "player_declaration")
+          return own ? "Déclaration confirmée" : "Confirmé par le membre";
+        if (p.last_event === "admin_adjustment")
+          return "Saisi par un admin" + (p.has_login === false ? " · Jamais connecté" : "");
+        if (p.last_event) return "Stock mis à jour";
+        if (own) return "À renseigner";
+        if (p.has_login === false) return "Jamais connecté";
+        return p.has_login ? "Déjà connecté · Non renseigné" : "Non renseigné";
+      }
+      function stockBadge(p, own = false) {
+        const label = stockStatus(p, own);
+        if (!label) return "";
+        const confirmed = p.last_event === "player_declaration";
+        return '<small class="stockStatus' + (confirmed ? " confirmed" : "") +
+          '">' + label + "</small>";
+      }
       async function load() {
         const [mine, players, hist, family] = await Promise.all([
           stockCall("my-stock"),
@@ -1074,34 +1112,48 @@
           call("family-total"),
         ]);
         $("familyTotal").textContent = family.total;
-        $("myStock").textContent = mine.stock;
+        const last = hist.events[0];
+        mine.last_event = last && last.new_stock === mine.stock ? last.event_type : null;
+        $("myStock").textContent = stockText(mine.stock, mine.last_event);
+        $("myStockStatus").textContent =
+          stockStatus(mine, true) || "Stock actuellement détenu";
+        $("noStock").hidden =
+          mine.stock === 0 && mine.last_event === "player_declaration";
         if (!dirty) {
           expected = mine.stock;
-          $("stockInput").value = mine.stock;
+          $("stockInput").value = mine.stock || "";
+          $("stockInput").placeholder =
+            mine.stock === 0 && mine.last_event ? "Rien" : "Ex. 12";
         }
         $("playerCount").textContent = players.players.length;
         $("players").innerHTML = players.players
-          .map(
-            (p) =>
+          .map((p) => {
+            const entry = p.is_self ? mine : p;
+            return (
               '<div class="player"><b>' +
               esc(p.pseudo) +
               (p.is_self ? ' <span class="tag">Moi</span>' : "") +
               '</b><span class="count">' +
-              (p.is_self ? esc(mine.stock) : esc(p.stock)) +
-              "</span></div>",
-          )
+              stockText(entry.stock, entry.last_event) +
+              "</span>" +
+              (p.is_self || me.role === "admin"
+                ? stockBadge(entry, p.is_self)
+                : "") +
+              "</div>"
+            );
+          })
           .join("");
         $("listHint").textContent =
           me.role === "admin"
-            ? "Les administrateurs voient les stocks réels."
+            ? "« Rien » indique un stock déclaré vide. Un tiret indique qu’aucun stock n’a été renseigné."
             : "Ton stock est réel. Les autres compteurs sont personnalisés et enregistrés pour aider à identifier les captures diffusées.";
         $("history").innerHTML = hist.events.length
           ? hist.events
               .map(
                 (e) =>
                   '<div class="event"><b>' +
-                  esc(e.new_stock) +
-                  ' attaques</b> <span class="muted">(' +
+                  (e.new_stock === 0 ? "Rien" : esc(e.new_stock) + " attaques") +
+                  '</b> <span class="muted">(' +
                   (e.delta >= 0 ? "+" : "") +
                   esc(e.delta) +
                   ')</span><br><span class="muted">' +
@@ -1164,6 +1216,10 @@
           "Connexions du jour": data.today,
           "Nouveaux appareils du jour": data.newCount,
           "Alertes non lues": unread,
+          "Jamais connectés": active.filter((p) => p.has_login === false).length,
+          "Connectés sans saisie": active.filter(
+            (p) => p.has_login && p.current_stock === 0 && !p.last_event,
+          ).length,
         };
         $("stats").innerHTML = Object.entries(stats)
           .map(
@@ -1180,8 +1236,8 @@
             row(
               action("profile", i + 1 + " · " + esc(p.pseudo), p.id) +
                 " <b>" +
-                p.current_stock +
-                " vols</b>",
+                stockText(p.current_stock, p.last_event, true) +
+                "</b>" + stockBadge(p),
             ),
           )
           .join("");
@@ -1316,7 +1372,11 @@
                             .replace("Aucune alerte récente", "RAS"),
                         )
                       : "Désactivé") +
-                    "</small>",
+                    "</small>" +
+                    (x.is_active && x.current_stock === 0
+                      ? '<small class="stockStatus">' +
+                        (x.last_event ? "Rien · " : "") + stockStatus(x) + "</small>"
+                      : ""),
                   x.id,
                 ) +
                 (x.role !== "player"
@@ -1369,8 +1429,8 @@
           " #" +
           esc(p.id.slice(0, 8).toUpperCase()) +
           " · " +
-          p.current_stock +
-          " vols</h3>" +
+          stockText(p.current_stock, p.last_event, true) +
+          stockBadge(p) + "</h3>" +
           (p.role === "player" && p.is_active
             ? action("reset", "Nouveau code à 4 chiffres", p.id)
             : "") +
@@ -1547,8 +1607,8 @@
                   '<div class="event">' +
                   esc(p.pseudo) +
                   " · <b>" +
-                  esc(p.stock) +
-                  "</b></div>",
+                  stockText(p.stock, p.last_event) +
+                  "</b>" + stockBadge(p) + "</div>",
               )
               .join("");
         } catch (e) {
@@ -1648,20 +1708,28 @@
           }
         });
       $("stockInput").oninput = () => (dirty = true);
-      $("stockForm").onsubmit = (e) => {
-        e.preventDefault();
+      function saveStock(stock) {
         run(async () => {
-          const stock = Number($("stockInput").value);
-          if (!confirm("Remplacer " + expected + " vols par " + stock + " ?"))
-            return;
+          if (!Number.isInteger(expected)) return;
+          const question = stock === 0
+            ? (expected > 0
+                ? "Remplacer ton stock de " + expected + " vols par « Rien » ?"
+                : "Tu confirmes que tu n’as aucun vol ?")
+            : "Enregistrer " + stock + " vols en réserve ?";
+          if (!confirm(question)) return;
           try {
             await post("stock", { stock, expected });
-            toast("Stock enregistré");
+            toast(stock === 0 ? "Aucun vol · Déclaration confirmée" : "Stock enregistré");
           } finally {
             dirty = false;
             await load();
           }
         });
+      }
+      $("noStock").onclick = () => saveStock(0);
+      $("stockForm").onsubmit = (e) => {
+        e.preventDefault();
+        if ($("stockInput").value !== "") saveStock(Number($("stockInput").value));
       };
       $("search").oninput = () => pick();
       $("pick").onchange = profile;

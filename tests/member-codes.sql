@@ -36,13 +36,32 @@ begin
  r:=pg_temp.bo_request('create','admin-fixture','{"pseudo":"EXAMPLE2"}');
  other_id:=(r->>'id')::uuid; other_pin:=r->>'code';
  assert other_pin ~ '^[0-9]{4}$' and other_pin<>first_pin;
- update pg_temp.attack_stock set current_stock=82 where account_id=member_id;
+ r:=pg_temp.bo_request('reserves','admin-fixture','{}');
+ assert exists(select from jsonb_array_elements(r->'players') x where x->>'id'=member_id::text
+  and x->>'has_login'='false' and x->>'last_event' is null);
  r:=pg_temp.bo_request('login','pending',device||jsonb_build_object('code',first_pin));
  assert r->>'status'='403' and not r?'account', 'unapproved device';
  select alert_id into strict request_id from pg_temp.bo_requests where member=member_id;
  assert pg_temp.bo_request('approve','admin-fixture',jsonb_build_object('request',request_id))='{}'::jsonb;
  r:=pg_temp.bo_request('login','member-fixture',device||jsonb_build_object('code',first_pin));
  assert r->'account'->>'id'=member_id::text;
+ assert pg_temp.bo_request('reserves','member-fixture','{}')->>'status'='403';
+ r:=pg_temp.bo_request('dashboard','admin-fixture','{}');
+ assert exists(select from jsonb_array_elements(r->'players') x where x->>'id'=member_id::text
+  and x->>'has_login'='true' and x->>'last_event' is null);
+ insert into pg_temp.stock_events(account_id,changed_by,previous_stock,new_stock,delta,event_type)
+  values(other_id,admin_id,4,0,-4,'admin_adjustment');
+ for i in 1..2 loop
+  assert pg_temp.bo_request('stock','member-fixture','{"expected":0,"stock":0}')='{}'::jsonb;
+ end loop;
+ assert (select count(*)=1 from pg_temp.stock_events where account_id=member_id);
+ r:=pg_temp.bo_request('reserves','admin-fixture','{}');
+ assert exists(select from jsonb_array_elements(r->'players') x where x->>'id'=member_id::text
+  and x->>'current_stock'='0' and x->>'last_event'='player_declaration');
+ assert exists(select from jsonb_array_elements(r->'players') x where x->>'id'=other_id::text
+  and x->>'has_login'='false' and x->>'last_event'='admin_adjustment');
+ update pg_temp.attack_stock set current_stock=82 where account_id=member_id;
+ assert pg_temp.bo_request('stock','member-fixture','{"expected":0,"stock":0}')->>'status'='409';
  assert pg_temp.bo_request('reset','member-fixture',jsonb_build_object('id',other_id))->>'status'='403';
  r:=pg_temp.bo_request('reset','admin-fixture',jsonb_build_object('id',member_id,'pin','untrusted'));
  new_pin:=r->>'code';
