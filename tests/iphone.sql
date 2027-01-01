@@ -6,11 +6,14 @@ f text; r jsonb; a uuid; n int:=0; k bigint; admin_token text; member_token text
 args jsonb:=jsonb_build_object('code',pin,'ip','test-'||pin,'device','iPhone','browser','Safari','os','iOS');
 begin
 insert into blackops_accounts(pseudo,code_hash) values('TEST_'||pin,extensions.crypt(pin,extensions.gen_salt('bf'))) returning id into p;
-for i in 1..2 loop
 r:=bo_request('login',gen_random_uuid()::text,args||'{"fp":"phone1"}');
+assert r->'account'->>'id'=p::text;
+assert not exists(select from bo_requests where member=p);
+for i in 1..2 loop
+r:=bo_request('login',gen_random_uuid()::text,args||'{"fp":"phone2"}');
 assert r->>'status'='403' and not r?'account';
 end loop;
-assert not exists(select from blackops_sessions where account_id=p);
+assert (select count(*)=1 from blackops_sessions where account_id=p);
 select alert_id into strict k from bo_requests where member=p;
 for a in select id from blackops_accounts where role='admin' and is_active loop
 n:=n+1; admin_token:=gen_random_uuid()::text;

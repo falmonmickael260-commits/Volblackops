@@ -6,13 +6,19 @@ let account,
   writes = 0;
 const db = {
   async rpc(fn, params) {
-    if (fn === "bo_display")
-      return { data: { players: [{ pseudo: "DEMO", stock: 100 }] } };
+    if (fn === "bo_display") {
+      assert.equal(account.role, "player");
+      return { data: { players: [
+        { pseudo: "DEMO", stock: 12, is_self: false },
+        { pseudo: "SELF", stock: 31, is_self: true },
+      ] } };
+    }
     assert.equal(account.role, "admin");
     assert.equal(fn, "bo_request");
     assert.equal(params.op, "reserves");
     return { data: { players: [
       { pseudo: "DEMO", current_stock: 0, last_event: null, has_login: false },
+      { pseudo: "SELF", current_stock: 31, id: "fixture", has_login: true },
     ] } };
   },
   from(table) {
@@ -70,8 +76,14 @@ for (const [role, pseudo, is_primary_admin, status] of [
   const r = await get("ombre");
   assert.equal(r.status, status);
   assert.equal(!!(await r.json()).watermark, status === 200);
-  const [entry] = (await (await get("players")).json()).players;
-  assert.equal(entry.stock, role === "admin" ? 0 : 100);
+  const { players, total } = await (await get("players")).json();
+  const [entry, self] = players;
+  assert.equal(entry.stock, role === "admin" ? 0 : 12);
+  assert.equal(self.stock, 31);
+  assert(self.is_self);
+  assert.equal(total, entry.stock + self.stock);
+  assert.deepEqual(await (await get("family-total")).json(), { total });
+  if (role === "player") assert.equal((await get("admin/overview")).status, 403);
   assert.equal("has_login" in entry, role === "admin");
   assert.equal("last_event" in entry, role === "admin");
   assert.equal((await get("admin/codes")).status, 404);

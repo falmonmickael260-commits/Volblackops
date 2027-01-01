@@ -224,23 +224,28 @@ Deno.serve(async (req: Request) => {
       if (error) throw error;
       return json(data, data.status || 200);
     }
-    if (req.method === "GET" && path === "players") {
-      if (account.role !== "admin") {
-        const { data, error } = await db.rpc("bo_display", {
-          tok,
-          lookup: null,
-        });
-        if (error) throw error;
-        return json(data, data.status || 200);
-      }
-      const { data, error } = await db.rpc("bo_request", { op: "reserves", tok, b: {} });
+    if (req.method === "GET" && (path === "players" || path === "family-total")) {
+      // The legacy total endpoint must use exactly the same access checks and
+      // displayed values as the list. Never fall back to real stocks on error.
+      const admin = account.role === "admin";
+      const { data, error } = admin
+        ? await db.rpc("bo_request", { op: "reserves", tok, b: {} })
+        : await db.rpc("bo_display", { tok, lookup: null });
       if (error) throw error;
       if (data.error) return json(data, data.status);
-      return json({ players: data.players.map((p: Reserve) => ({
-        ...reserveInfo(p),
-        id: p.id,
-        is_self: p.id === account.id,
-      })) });
+      const players = admin
+        ? data.players.map((p: Reserve) => ({
+            ...reserveInfo(p),
+            id: p.id,
+            is_self: p.id === account.id,
+          }))
+        : data.players;
+      const total = players.reduce((sum: number, p: { stock: number }) => {
+        if (!Number.isSafeInteger(p.stock) || p.stock < 0)
+          throw new Error("Missing display value");
+        return sum + p.stock;
+      }, 0);
+      return json(path === "players" ? { players, total } : { total });
     }
     if (req.method === "GET" && path === "history") {
       const target =
@@ -307,25 +312,6 @@ Deno.serve(async (req: Request) => {
         signature,
         players: roster.players.map(reserveInfo),
       });
-    }
-    if (req.method === "GET" && path === "family-total") {
-      const { data: people, error: peopleError } = await db
-        .from("blackops_accounts")
-        .select("id")
-        .eq("is_active", true);
-      if (peopleError) throw peopleError;
-      const ids = (people || []).map((p) => p.id);
-      if (!ids.length) return json({ total: 0 });
-      const { data: stocks, error: stockError } = await db
-        .from("attack_stock")
-        .select("current_stock")
-        .in("account_id", ids);
-      if (stockError) throw stockError;
-      const total = (stocks || []).reduce(
-        (sum, row) => sum + Number(row.current_stock || 0),
-        0,
-      );
-      return json({ total });
     }
     if (req.method === "GET" && path === "admin/overview") {
       if (account.role !== "admin")

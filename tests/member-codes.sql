@@ -39,12 +39,22 @@ begin
  r:=pg_temp.bo_request('reserves','admin-fixture','{}');
  assert exists(select from jsonb_array_elements(r->'players') x where x->>'id'=member_id::text
   and x->>'has_login'='false' and x->>'last_event' is null);
- r:=pg_temp.bo_request('login','pending',device||jsonb_build_object('code',first_pin));
- assert r->>'status'='403' and not r?'account', 'unapproved device';
- select alert_id into strict request_id from pg_temp.bo_requests where member=member_id;
- assert pg_temp.bo_request('approve','admin-fixture',jsonb_build_object('request',request_id))='{}'::jsonb;
  r:=pg_temp.bo_request('login','member-fixture',device||jsonb_build_object('code',first_pin));
+ assert r->'account'->>'id'=member_id::text, 'first device is registered directly';
+ assert not exists(select from pg_temp.bo_requests where member=member_id);
+ assert exists(select from pg_temp.bo_log where actor=member_id and alert and kind='Nouvel appareil');
+ r:=pg_temp.bo_request('login','same-device',device||jsonb_build_object('code',first_pin));
  assert r->'account'->>'id'=member_id::text;
+ for i in 1..2 loop
+  r:=pg_temp.bo_request('login','pending',device||jsonb_build_object('code',first_pin,'fp','new-phone'));
+  assert r->>'status'='403' and not r?'account', 'second device requires approval';
+ end loop;
+ select alert_id into strict request_id from pg_temp.bo_requests where member=member_id and state='pending';
+ assert pg_temp.bo_request('approve','member-fixture',jsonb_build_object('request',request_id))->>'status'='403';
+ assert pg_temp.bo_request('approve','admin-fixture',jsonb_build_object('request',request_id))='{}'::jsonb;
+ r:=pg_temp.bo_request('login','approved-device',device||jsonb_build_object('code',first_pin,'fp','new-phone'));
+ assert r->'account'->>'id'=member_id::text;
+ assert (select state='used' from pg_temp.bo_requests where alert_id=request_id);
  assert pg_temp.bo_request('reserves','member-fixture','{}')->>'status'='403';
  r:=pg_temp.bo_request('dashboard','admin-fixture','{}');
  assert exists(select from jsonb_array_elements(r->'players') x where x->>'id'=member_id::text
@@ -70,6 +80,11 @@ begin
  assert pg_temp.bo_request('login','expired',device||jsonb_build_object('code',first_pin))->>'status'='401';
  r:=pg_temp.bo_request('login','renewed',device||jsonb_build_object('code',new_pin));
  assert r->'account'->>'id'=member_id::text, 'new login';
+ r:=pg_temp.bo_request('login','third-phone',device||jsonb_build_object('code',new_pin,'fp','third-phone'));
+ assert r->>'status'='403' and not r?'account', 'reset cannot grant another first device';
+ select alert_id into strict request_id from pg_temp.bo_requests where member=member_id and state='pending';
+ perform pg_temp.bo_request('deny','admin-fixture',jsonb_build_object('request',request_id));
+ assert pg_temp.bo_request('login','third-phone',device||jsonb_build_object('code',new_pin,'fp','third-phone'))->>'status'='403';
  assert (select current_stock=82 from pg_temp.attack_stock where account_id=member_id);
  assert exists(select from pg_temp.bo_log where kind='reset' and actor=admin_id and target=member_id and detail is null);
  assert exists(select from pg_temp.blackops_accounts where id=other_id and code_hash=extensions.crypt(other_pin,code_hash));

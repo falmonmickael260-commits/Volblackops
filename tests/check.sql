@@ -17,8 +17,6 @@ begin
  login_args:=login_args||jsonb_build_object('code',r->>'code');
  perform bo_request('rename','test-'||a,jsonb_build_object('id',p,'pseudo','TEST_BO_99'));
  assert exists(select from blackops_accounts where pseudo='TEST_BO_99' and id=p);
- perform bo_request('login','pending',login_args);
- perform bo_request('approve','test-'||a,jsonb_build_object('request',(select alert_id from bo_requests where member=p)));
  for i in 1..2 loop
  r:=bo_request('login','fixture'||i,login_args);
  assert r->'account'->>'id'=p::text and r?'account';
@@ -28,15 +26,13 @@ begin
  for a in select id from blackops_accounts where role='admin' and is_active loop
  num:=num+1;
  r:=bo_request('dashboard','test-'||a,'{}');
- assert (select count(*) from jsonb_array_elements(r->'alerts') x where x->>'actor'=p::text)=3;
+ assert (select count(*) from jsonb_array_elements(r->'alerts') x where x->>'actor'=p::text)=2;
  assert exists(select from jsonb_array_elements(r->'alerts') x where x->>'actor'=p::text and (x->>'unread')::boolean);
  perform bo_request('read','test-'||a,jsonb_build_object('ids',jsonb_build_array(r->'alerts'->0->'id')));
  end loop;
  assert num=4;
  perform bo_request('revoke','test-'||a,jsonb_build_object('sid',sid1));
  assert bo_request('pulse','fixture1','{}')->>'status'='401';
- perform bo_request('login','pending',login_args);
- perform bo_request('approve','test-'||a,jsonb_build_object('request',(select alert_id from bo_requests where member=p)));
  for i in 1..2 loop perform bo_request('stock','fixture2','{"stock":13}'); end loop;
  assert (select count(*) from stock_events where account_id=p)=1;
  assert bo_request('stock','fixture2','{"stock":18,"expected":0}')->>'status'='409';

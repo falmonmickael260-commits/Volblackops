@@ -787,7 +787,8 @@
         </form>
         <div id="loginError" role="status" class="error"></div>
         <p class="warning">
-          Tout nouvel appareil membre nécessite une validation administrative.
+          À ta première connexion, ton appareil est enregistré automatiquement.
+          Ensuite, un admin doit valider tout nouvel appareil ou navigateur.
           Les connexions, sessions simultanées et alternances entre navigateurs
           sont journalisées. Les codes sont personnels. Ne les partage pas. Un
           filigrane avec ton pseudo, une référence de compte et l’heure apparaît
@@ -812,7 +813,7 @@
             <div class="panel stat">
               <span>Total détenu par la famille</span
               ><strong id="familyTotal">—</strong
-              ><small class="muted">Réserves réelles cumulées</small>
+              ><small class="muted" id="totalHint">Somme des réserves affichées</small>
             </div>
             <div class="panel stat">
               <span>Mes attaques en réserve</span><strong id="myStock">—</strong
@@ -924,13 +925,18 @@
                   step="1"
                   required
               /></label>
+              <div id="moreRows"></div>
+              <button class="btn secondary" id="addRow" type="button">
+                + Ajouter une ligne de la capture
+              </button>
               <button class="btn">Rechercher</button>
             </form>
             <div id="matches" role="status"></div>
             <p class="muted">
-              Seuls les compteurs personnalisés fournis depuis l’activation de
-              la recherche sont enregistrés. Compare plusieurs lignes et le
-              filigrane. Un résultat ne prouve pas qui a pris la capture.
+              Plusieurs comptes peuvent voir le même chiffre. Croise deux ou
+              trois lignes de la même capture et vérifie le filigrane. Les
+              résultats proviennent de l’historique et ne prouvent pas qui a
+              pris la capture.
             </p>
           </details>
           <p id="codeHint" class="muted">
@@ -1105,13 +1111,19 @@
           '">' + label + "</small>";
       }
       async function load() {
-        const [mine, players, hist, family] = await Promise.all([
-          stockCall("my-stock"),
+        const [players, hist] = await Promise.all([
           call("players"),
           call("history"),
-          call("family-total"),
         ]);
-        $("familyTotal").textContent = family.total;
+        // Compatibilité avec une ancienne réponse qui omettait le stock personnel.
+        const self = players.players.find((p) => p.is_self);
+        const mine = self?.stock == null ? await stockCall("my-stock") : self;
+        $("familyTotal").textContent = players.players.reduce(
+          (sum, p) => sum + (p.is_self ? mine.stock : p.stock), 0,
+        );
+        $("totalHint").textContent = me.role === "admin"
+          ? "Réserves réelles cumulées"
+          : "Somme des réserves affichées";
         const last = hist.events[0];
         mine.last_event = last && last.new_stock === mine.stock ? last.event_type : null;
         $("myStock").textContent = stockText(mine.stock, mine.last_event);
@@ -1532,15 +1544,18 @@
         badge(data.alerts.filter((x) => x.unread).length);
         if (page === "board") renderBoard();
         if (page === "members") {
-          const prior = $("subject").value;
-          $("subject").innerHTML =
+          const choices =
             '<option value="">Choisir un joueur</option>' +
             options(
               [...data.players].sort((a, b) =>
                 a.pseudo.localeCompare(b.pseudo, "fr"),
               ),
             );
-          $("subject").value = prior;
+          document.querySelectorAll("#capture select").forEach((select) => {
+            const prior = select.value;
+            select.innerHTML = choices;
+            select.value = prior;
+          });
           pick($("pick").value);
         }
         if (page === "journal") {
@@ -1894,29 +1909,59 @@
           }
         });
       });
-      $("capture").oninput = () => $("matches").replaceChildren();
+      let captureVersion = 0;
+      function clearMatches() {
+        captureVersion++;
+        $("matches").replaceChildren();
+        $("addRow").hidden = $("moreRows").childElementCount >= 2;
+      }
+      $("capture").oninput = clearMatches;
+      $("addRow").onclick = () => {
+        if ($("moreRows").childElementCount >= 2) return;
+        const line = document.createElement("div");
+        line.className = "event";
+        line.innerHTML =
+          '<label>Autre pseudo<select required>' + $("subject").innerHTML +
+          '</select></label><label>Nombre de vols affiché' +
+          '<input required type="number" min="0" step="1"></label>' +
+          '<button type="button">Retirer cette ligne</button>';
+        line.querySelector("button").onclick = () => {
+          line.remove();
+          clearMatches();
+        };
+        $("moreRows").append(line);
+        clearMatches();
+        line.querySelector("select").focus();
+      };
       $("capture").onsubmit = (e) => {
         e.preventDefault();
         run(async () => {
-          const subject = $("subject").value,
-            amount = Number($("amount").value);
-          $("matches").replaceChildren();
-          const r = await post("capture", { subject, amount });
-          if (
-            subject !== $("subject").value ||
-            amount !== Number($("amount").value)
-          )
+          clearMatches();
+          const version = captureVersion;
+          const amounts = document.querySelectorAll("#capture input");
+          const lines = [...document.querySelectorAll("#capture select")].map(
+            (s, i) => ({ subject: s.value, amount: Number(amounts[i].value) }),
+          );
+          if (new Set(lines.map((x) => x.subject)).size !== lines.length) {
+            $("matches").textContent = "Choisis un membre différent sur chaque ligne.";
             return;
+          }
+          const results = await Promise.all(lines.map((x) => post("capture", x)));
+          if (version !== captureVersion) return;
+          const common = results[0].matches.filter((x) =>
+            results.every((r) => r.matches.some((y) => y.viewer === x.viewer)),
+          );
           $("matches").innerHTML =
-            r.matches
+            common
               .map((x) =>
                 row(
-                  "Compte ayant reçu ce chiffre · " +
+                  "Correspondance possible · " +
                     action("profile", nameOf(x.viewer), x.viewer) +
-                    "<br>Premier relevé · " +
-                    stamp(x.first) +
-                    "<br>Dernier relevé · " +
-                    stamp(x.last),
+                    results.map((r, i) => {
+                      const match = r.matches.find((y) => y.viewer === x.viewer);
+                      return "<br>" + nameOf(lines[i].subject) + " · " +
+                        stamp(match.first) + " → " + stamp(match.last);
+                    }).join(""),
                 ),
               )
               .join("") || "Aucune correspondance enregistrée.";
